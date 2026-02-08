@@ -36,7 +36,7 @@ HOOK_FILE="$(hook_filename "$HOOK_EVENT")"
 MODULES=()
 if [ -f "$FORGE_ROOT/forge.yaml" ]; then
   while IFS= read -r line; do
-    mod=$(echo "$line" | sed 's/^[[:space:]]*-[[:space:]]*//' | sed 's/^["'"'"']//;s/["'"'"']$//')
+    mod=$(echo "$line" | sed 's/^[[:space:]]*-[[:space:]]*//' | sed 's/[[:space:]]*#.*$//' | sed 's/^["'"'"']//;s/["'"'"']$//')
     [ -n "$mod" ] && MODULES+=("$mod")
   done < <(grep -A 100 '^modules:' "$FORGE_ROOT/forge.yaml" | tail -n +2 | grep '^[[:space:]]*-' || true)
 fi
