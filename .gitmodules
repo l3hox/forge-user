@@ -1,0 +1,6 @@
+[submodule "modules/forge-obsidian"]
+	path = modules/forge-obsidian
+	url = https://github.com/N4M3Z/forge-obsidian.git
+[submodule "modules/forge-steering"]
+	path = modules/forge-steering
+	url = https://github.com/N4M3Z/forge-steering.git
