@@ -4,3 +4,15 @@
 [submodule "modules/forge-steering"]
 	path = modules/forge-steering
 	url = https://github.com/N4M3Z/forge-steering.git
+[submodule "modules/forge-tlp"]
+	path = modules/forge-tlp
+	url = https://github.com/N4M3Z/forge-tlp.git
+[submodule "modules/forge-journals"]
+	path = modules/forge-journals
+	url = https://github.com/N4M3Z/forge-journals.git
+[submodule "modules/forge-avatar"]
+	path = modules/forge-avatar
+	url = https://github.com/N4M3Z/forge-avatar.git
+[submodule "modules/forge-reflect"]
+	path = modules/forge-reflect
+	url = https://github.com/N4M3Z/forge-reflect.git
