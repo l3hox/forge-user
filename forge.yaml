@@ -1,0 +1,6 @@
+# Forge Core — enabled modules.
+# Order matters: modules execute in listed order per hook event.
+# Each entry is a sibling directory under Plugins/.
+modules:
+  - forge-obsidian
+  - forge-steering
