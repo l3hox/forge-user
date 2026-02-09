@@ -3,6 +3,6 @@
   "version": "0.3.0",
   "description": "Forge Framework — module dispatcher for AI coding tools. Loads hook-based modules from sibling directories via forge.yaml.",
   "author": { "name": "N4M3Z" },
-  "commands": ["./modules/forge-reflect/commands"],
-  "skills": ["./modules/forge-journals/skills", "./modules/forge-tlp/skills"]
+  "commands": ["./Modules/forge-reflect/commands"],
+  "skills": ["./Modules/forge-journals/skills", "./Modules/forge-tlp/skills"]
 }

@@ -9,8 +9,8 @@
 # Exit: 0 = allow, 2 = block (gate mode)
 set -euo pipefail
 
-FORGE_ROOT="${CLAUDE_PLUGIN_ROOT:-$(builtin cd "$(dirname "$0")" && pwd)}"
-MODULE_BASE="$FORGE_ROOT/modules"
+FORGE_ROOT="${CLAUDE_PLUGIN_ROOT:-$(builtin cd "$(dirname "$0")/.." && pwd)}"
+MODULE_BASE="$FORGE_ROOT/Modules"
 HOOK_EVENT="${1:?Usage: dispatch.sh <EventName>}"
 
 # --- Map event name to hook script filename ---
@@ -78,7 +78,7 @@ for mod in "${MODULES[@]}"; do
 
   export FORGE_MODULE_ROOT="$MODULE_BASE/$mod"
   export FORGE_ROOT
-  export FORGE_LIB="$FORGE_ROOT/lib"
+  export FORGE_LIB="$FORGE_ROOT/Core"
 
   MODULE_OUTPUT=""
   MODULE_EXIT=0

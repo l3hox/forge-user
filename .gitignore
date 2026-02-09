@@ -1,2 +1,15 @@
 .DS_Store
-modules/*/target/
+Modules/*/target/
+Adapters/*
+!Adapters/.gitkeep
+Developer/*
+!Developer/.gitkeep
+Hooks/*
+!Hooks/.gitkeep
+Inbox/*
+!Inbox/.gitkeep
+Scratch/*
+!Scratch/.gitkeep
+Vaults/*
+!Vaults/.gitkeep
+.claude/

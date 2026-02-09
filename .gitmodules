@@ -1,18 +1,18 @@
 [submodule "modules/forge-obsidian"]
-	path = modules/forge-obsidian
+	path = Modules/forge-obsidian
 	url = https://github.com/N4M3Z/forge-obsidian.git
 [submodule "modules/forge-steering"]
-	path = modules/forge-steering
+	path = Modules/forge-steering
 	url = https://github.com/N4M3Z/forge-steering.git
 [submodule "modules/forge-tlp"]
-	path = modules/forge-tlp
+	path = Modules/forge-tlp
 	url = https://github.com/N4M3Z/forge-tlp.git
 [submodule "modules/forge-journals"]
-	path = modules/forge-journals
+	path = Modules/forge-journals
 	url = https://github.com/N4M3Z/forge-journals.git
 [submodule "modules/forge-avatar"]
-	path = modules/forge-avatar
+	path = Modules/forge-avatar
 	url = https://github.com/N4M3Z/forge-avatar.git
 [submodule "modules/forge-reflect"]
-	path = modules/forge-reflect
+	path = Modules/forge-reflect
 	url = https://github.com/N4M3Z/forge-reflect.git
