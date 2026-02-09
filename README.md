@@ -1,32 +1,64 @@
 # forge-core
 
-Framework for modular AI session context. Dispatches hooks to modules, loads content with metadata transformation, works across providers.
+Write your AI context once. Generate configs for any coding tool.
+
+Forge-core is a framework for maintaining AI session context as plain markdown files — editable in Obsidian, version-controlled in Git, and compiled into platform-specific configs for Claude Code, Cursor, Copilot, OpenCode, or whatever ships next.
+
+## Principles
+
+**Your content is the source of truth, not the platform config.** Every AI coding tool expects a different file format: CLAUDE.md, .cursorrules, copilot-instructions.md, AGENTS.md. If you use more than one — or switch between them — you maintain parallel copies that drift. Forge inverts this: you write once in standard markdown, and an adapter layer generates whatever each platform needs.
+
+**Obsidian-native but not Obsidian-dependent.** Content files are plain markdown with YAML frontmatter. Any editor works. But the file format is designed to be a first-class citizen in Obsidian: wikilinks for cross-referencing, frontmatter for metadata, folder structure that maps to vault organization. Graph view, backlinks, and Obsidian plugins give you the best UI for managing interconnected content like identity, goals, agents, and memory — without requiring Obsidian-specific features in the format itself.
+
+**No platform lock-in.** Forge-core owns the content pipeline. It controls how content is loaded, transformed, and delivered — not the AI coding tool. If a new tool appears tomorrow, you add an adapter function. Your content, steering rules, and module library stay the same.
+
+**Progressive disclosure by default.** Not everything needs to be in the system prompt. Modules emit lightweight metadata at session start (name + "use when" trigger). Full content loads on demand. This keeps token budgets small and lets the AI pull context only when relevant.
+
+### Design constraints
+
+These are non-negotiables that guide implementation decisions:
+
+- **Markdown is the only content format** — no JSON blobs, no custom DSLs, no binary formats. If it can't be read in a text editor, it doesn't belong here.
+- **Modules are independently clonable** — each is a git submodule with its own plugin.json. They work standalone or orchestrated through forge-core.
+- **Shell scripts are the default** — compiled tools (Rust) are reserved for performance-critical paths. New features start as shell, graduate to Rust when proven.
+- **Fail-open for non-critical paths** — if a module can't load, the session continues. Only security-critical hooks (TLP) are fail-closed.
+- **Content resolution is a chain** — external vault > project content > scaffold templates. Power users point at their Obsidian vault; new users get working defaults.
 
 ## Architecture
 
 ```
-Core/
-├── dispatch.sh              # Universal hook dispatcher (routes events to modules)
-├── parser.sh                # Shared YAML config parser
-├── load.sh                  # Shared content loader (load_context)
-├── strip-front.sh           # Frontmatter stripper (standalone)
-├── ensure-built.sh          # Lazy Rust compilation helper
-├── hooks.json               # Claude Code hook registration
-└── test.sh                  # Core library tests (52 tests)
+Core/                              # Framework engine (Rust lib structure)
+├── Cargo.toml                     # Rust package skeleton
+├── src/lib.rs                     # Library crate root
+├── bin/
+│   ├── dispatch.sh                # Universal hook dispatcher
+│   ├── forge-init.sh              # Platform detection + scaffolding
+│   └── forge-update.sh            # Config regeneration from content
+├── hooks/
+│   └── hooks.json                 # Claude Code hook registration
+├── lib/
+│   ├── strip-front.sh             # Frontmatter stripper
+│   ├── parser.sh                  # YAML config parser
+│   ├── load.sh                    # Content loader (load_context)
+│   └── ensure-built.sh            # Lazy Rust compilation helper
+├── skills/
+│   ├── init/SKILL.md              # /forge-init skill
+│   └── update/SKILL.md            # /forge-update skill
+└── test.sh                        # Core library tests (52 tests)
 
-Modules/                     # Git submodules (independently clonable)
-├── forge-obsidian/          # Obsidian vault conventions (SessionStart)
-├── forge-steering/          # Behavioral steering rules (SessionStart)
-├── forge-avatar/            # Digital avatar loader (SessionStart)
-├── forge-tlp/               # TLP file access control (PreToolUse, Rust)
-├── forge-journals/          # Journal ops (PreToolUse, Rust + shell)
-└── forge-reflect/           # Session reflection (Stop, PreCompact, Rust)
+Modules/                           # Git submodules (independently clonable)
+├── forge-obsidian/                # Obsidian vault conventions (SessionStart)
+├── forge-steering/                # Behavioral steering rules (SessionStart)
+├── forge-avatar/                  # Digital avatar + scaffolding templates (SessionStart)
+├── forge-tlp/                     # TLP file access control (PreToolUse, Rust)
+├── forge-journals/                # Journal ops (PreToolUse, Rust + shell)
+└── forge-reflect/                 # Session reflection (Stop, PreCompact, Rust)
 
-Adapters/                    # Provider-specific config generators
-├── claude-code/             # CLAUDE.md
-├── opencode/                # AGENTS.md + forge-plugin.ts
-├── cursor/                  # .cursorrules
-└── copilot/                 # copilot-instructions.md
+Adapters/                          # Generated output (never edit directly)
+├── claude-code/CLAUDE.md
+├── cursor/rules/*.mdc             # Modular Cursor rules
+├── copilot/copilot-instructions.md
+└── opencode/AGENTS.md + forge-plugin.ts
 ```
 
 ## Three-Tier Loading

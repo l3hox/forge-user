@@ -72,7 +72,7 @@ assert_empty() {
 
 # Source libraries once (main shell — counters propagate)
 source "$CORE_DIR/lib/parser.sh"
-source "$CORE_DIR/lib/load.sh"
+source "$CORE_DIR/../Modules/forge-load/src/load.sh"
 
 # ============================================================
 # parser.sh
@@ -308,6 +308,52 @@ result=$(load_context "$_tmpdir" "$projdir")
 assert_contains "load_context: project-root fallback" "Project content" "$result"
 
 # ============================================================
+# load.sh — convention mode (no config file)
+# ============================================================
+printf '\n=== load.sh: convention mode ===\n'
+
+setup
+
+# Convention mode with module.yaml metadata
+mkdir -p "$_tmpdir/conv-mod/skills/TestSkill"
+printf -- '---\nname: TestSkill\ndescription: USE WHEN testing\nkeywords:\n  - noise\n---\n# TestSkill\nConvention body\n' > "$_tmpdir/conv-mod/skills/TestSkill/SKILL.md"
+printf 'name: conv-mod\nversion: 0.1.0\nmetadata:\n  name: [name, title]\n  description: description\n' > "$_tmpdir/conv-mod/module.yaml"
+
+result=$(load_context "$_tmpdir/conv-mod" "/tmp")
+assert_contains "convention: loads SKILL.md body" "Convention body" "$result"
+assert_contains "convention: has name" "name: TestSkill" "$result"
+
+# Convention mode --index-only
+result=$(load_context "$_tmpdir/conv-mod" "/tmp" --index-only)
+assert_contains "convention --index-only: has metadata" "name: TestSkill" "$result"
+assert_not_contains "convention --index-only: no body" "Convention body" "$result"
+
+# Convention mode without module.yaml (raw frontmatter)
+setup
+mkdir -p "$_tmpdir/raw-mod/skills/RawSkill"
+printf -- '---\ntitle: RawSkill\nkeywords:\n  - noise\n---\n# RawSkill\nRaw body\n' > "$_tmpdir/raw-mod/skills/RawSkill/SKILL.md"
+
+result=$(load_context "$_tmpdir/raw-mod" "/tmp")
+assert_contains "convention no module.yaml: loads body" "Raw body" "$result"
+
+# Convention mode --index-only without metadata → empty
+result=$(load_context "$_tmpdir/raw-mod" "/tmp" --index-only)
+assert_empty "convention --index-only no metadata: empty" "$result"
+
+# Convention mode with User.md
+setup
+mkdir -p "$_tmpdir/user-mod/skills/UserSkill"
+printf -- '---\nname: UserSkill\n---\n# UserSkill\nSkill body\n' > "$_tmpdir/user-mod/skills/UserSkill/SKILL.md"
+printf '## User Rules\n\n- Custom rule\n' > "$_tmpdir/user-mod/skills/UserSkill/User.md"
+
+result=$(load_context "$_tmpdir/user-mod" "/tmp")
+assert_contains "convention: loads User.md" "Custom rule" "$result"
+
+# Convention mode --index-only skips User.md
+result=$(load_context "$_tmpdir/user-mod" "/tmp" --index-only)
+assert_not_contains "convention --index-only: no User.md" "Custom rule" "$result"
+
+# ============================================================
 # dispatch.sh — module_handles_event
 # ============================================================
 printf '\n=== dispatch.sh: module_handles_event ===\n'
@@ -358,7 +404,7 @@ printf '\n=== integration: forge-obsidian ===\n'
 
 OBSIDIAN_MOD="$CORE_DIR/../Modules/forge-obsidian"
 if [ -d "$OBSIDIAN_MOD" ]; then
-  # Dispatch mode — defaults.yaml has events: [SessionStart] so obsidian emits metadata
+  # Dispatch mode — module.yaml has events: [SessionStart], convention mode emits metadata
   result=$(bash "$CORE_DIR/bin/dispatch.sh" SessionStart < /dev/null 2>/dev/null) || true
   assert_contains "dispatch: obsidian metadata emitted" "name: ObsidianConventions" "$result"
 
@@ -368,10 +414,10 @@ if [ -d "$OBSIDIAN_MOD" ]; then
   assert_not_contains "dispatch: config override disables obsidian" "ObsidianConventions" "$result"
   command rm -f "$OBSIDIAN_MOD/config.yaml"
 
-  # Standalone mode (hook runs directly, no dispatch config check)
-  result=$(bash -c 'CLAUDE_PLUGIN_ROOT='"$OBSIDIAN_MOD"' bash '"$OBSIDIAN_MOD"'/hooks/session-start.sh < /dev/null 2>/dev/null') || true
+  # Standalone mode with forge-load — emits --index-only metadata (no body)
+  result=$(FORGE_MODULE_ROOT="$OBSIDIAN_MOD" CLAUDE_PROJECT_ROOT="$CORE_DIR/.." bash "$OBSIDIAN_MOD/hooks/session-start.sh" < /dev/null 2>/dev/null) || true
   assert_contains "standalone: obsidian metadata emitted" "name: ObsidianConventions" "$result"
-  assert_contains "standalone: body content" "wikilinks" "$result"
+  assert_not_contains "standalone: --index-only has no body" "## Obsidian Conventions" "$result"
 else
   printf '  SKIP  forge-obsidian not found\n'
 fi
@@ -382,7 +428,7 @@ fi
 printf '\n=== _resolve_config ===\n'
 
 setup
-source "$CORE_DIR/lib/load.sh"
+source "$CORE_DIR/../Modules/forge-load/src/load.sh"
 
 # config.yaml takes precedence
 mkdir -p "$_tmpdir/mod-cfg"
@@ -408,7 +454,7 @@ assert_eq "_resolve_config: no config → empty" "" "$result"
 printf '\n=== load_user_content ===\n'
 
 setup
-source "$CORE_DIR/lib/load.sh"
+source "$CORE_DIR/../Modules/forge-load/src/load.sh"
 
 # With user content
 mkdir -p "$_tmpdir/uc-mod"
@@ -446,7 +492,7 @@ assert_eq "load_user_content: empty user → no output" "" "$result"
 printf '\n=== !command processing ===\n'
 
 setup
-source "$CORE_DIR/lib/load.sh"
+source "$CORE_DIR/../Modules/forge-load/src/load.sh"
 
 # SKILL.md with inline content + !`command`
 mkdir -p "$_tmpdir/cmd-mod"

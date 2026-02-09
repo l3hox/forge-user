@@ -1,0 +1,6 @@
+# Hard-blocked from Claude Code — no read, no write, no access.
+# This is the first line of defense for RED-classified files.
+# TLP tlp-guard hook provides the second layer inside vaults.
+
+# Secrets
+.env

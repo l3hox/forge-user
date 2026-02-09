@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Forge Core — content loader.
+# Forge Load — content loader for lazy skill loading.
 # Source this file to get the load_context() function.
 #
 # Reads a module's config (config.yaml → defaults.yaml fallback),
 # resolves system + user content paths, transforms frontmatter per
 # metadata mapping, processes !`command` blocks, and outputs content.
 #
-# Ships with every forge module as lib/load.sh (standalone fallback).
-# When FORGE_LIB is set, the Core version wins. Eventually rewritten in Rust.
+# Convention mode: when no config file exists, reads module.yaml → metadata:
+# for field mapping and auto-discovers skills/*/SKILL.md.
 #
 # Usage:
 #   source load.sh
@@ -96,6 +96,14 @@ elif ! type parse_yaml_list &>/dev/null; then
         }
       }
     ' "$file"
+  }
+
+  parse_yaml_value() {
+    local file="$1" key="$2" default="${3:-}"
+    [ -f "$file" ] || { echo "$default"; return 0; }
+    local val
+    val=$(awk -v key="$key" '$0 ~ "^" key ":" { sub("^" key ":[[:space:]]*", ""); gsub(/^["'"'"']|["'"'"']$/, ""); print; exit }' "$file")
+    echo "${val:-$default}"
   }
 fi
 
@@ -205,6 +213,9 @@ transform_front() {
 # Loads system then user content paths. Transforms frontmatter per metadata
 # mapping. Processes !`command` blocks (Dynamic Context Injection) in body.
 #
+# Convention mode: when no config file exists, reads module.yaml → metadata:
+# for field mapping and auto-discovers skills/*/SKILL.md + skills/*/User.md.
+#
 # --index-only: emit only transformed metadata (no body). For session-start
 # hooks where the body is lazy-loaded via skills or file reads.
 load_context() {
@@ -221,14 +232,9 @@ load_context() {
   done
   local config
   config=$(_resolve_config "$module_root")
-  [ -z "$config" ] && return 0
-  local output=""
 
-  # Read metadata field mapping from config (if configured)
+  local output=""
   local field_map=""
-  if type parse_yaml_map &>/dev/null; then
-    field_map=$(parse_yaml_map "$config" "metadata")
-  fi
 
   # _load_entry FILE — process a single file with metadata transformation
   _load_entry() {
@@ -281,15 +287,44 @@ load_context() {
     fi
   }
 
-  # Load system entries (Tier 2)
-  while IFS= read -r entry; do
-    _load_path "$entry"
-  done < <(parse_yaml_list "$config" "system")
+  if [ -n "$config" ]; then
+    # Config mode: read field mapping from config, load system + user paths
+    if type parse_yaml_map &>/dev/null; then
+      field_map=$(parse_yaml_map "$config" "metadata")
+    fi
 
-  # Load user entries (Tier 3)
-  while IFS= read -r entry; do
-    _load_path "$entry"
-  done < <(parse_yaml_list "$config" "user")
+    # Load system entries (Tier 2)
+    while IFS= read -r entry; do
+      _load_path "$entry"
+    done < <(parse_yaml_list "$config" "system")
+
+    # Load user entries (Tier 3)
+    while IFS= read -r entry; do
+      _load_path "$entry"
+    done < <(parse_yaml_list "$config" "user")
+  else
+    # Convention mode: auto-discover from module.yaml + skills/*/SKILL.md
+    local mod_yaml="$module_root/module.yaml"
+    if [ -f "$mod_yaml" ] && type parse_yaml_map &>/dev/null; then
+      field_map=$(parse_yaml_map "$mod_yaml" "metadata")
+    fi
+
+    # Auto-discover SKILL.md files
+    for skill_md in "$module_root"/skills/*/SKILL.md; do
+      [ -f "$skill_md" ] || continue
+      _load_entry "$skill_md"
+    done
+
+    # Auto-discover User.md files (user extensions)
+    if [ "$index_only" != true ]; then
+      for user_md in "$module_root"/skills/*/User.md; do
+        [ -f "$user_md" ] || continue
+        local ucontent
+        ucontent=$(strip_front "$user_md")
+        [ -n "$ucontent" ] && output+="$ucontent"$'\n'
+      done
+    fi
+  fi
 
   # Output with optional section header
   if [ -n "$output" ]; then

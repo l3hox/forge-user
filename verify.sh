@@ -29,16 +29,19 @@ echo "--- Core framework ---"
 # ------------------------------------------------------------------
 echo ""
 echo "--- Shared libraries ---"
-for lib in parser.sh strip-front.sh load.sh ensure-built.sh; do
-  [ -f "$FORGE_ROOT/Core/lib/$lib" ] && ok "$lib" || fail "$lib missing"
+for lib in parser.sh strip-front.sh ensure-built.sh; do
+  [ -f "$FORGE_ROOT/Core/lib/$lib" ] && ok "Core/lib/$lib" || fail "Core/lib/$lib missing"
 done
+[ -f "$FORGE_ROOT/Modules/forge-load/src/load.sh" ] \
+  && ok "forge-load/src/load.sh" \
+  || fail "forge-load/src/load.sh missing"
 
 # ------------------------------------------------------------------
 # 3. Module presence
 # ------------------------------------------------------------------
 echo ""
 echo "--- Modules ---"
-for mod in forge-obsidian forge-steering forge-avatar forge-tlp forge-journals forge-reflect; do
+for mod in forge-obsidian forge-steering forge-avatar forge-tlp forge-journals forge-reflect forge-load; do
   [ -f "$FORGE_ROOT/Modules/$mod/module.yaml" ] \
     && ok "$mod" \
     || fail "$mod — module.yaml missing"
@@ -63,20 +66,22 @@ for mod in forge-obsidian forge-steering forge-avatar forge-tlp forge-journals f
 done
 
 # ------------------------------------------------------------------
-# 5. Standalone loader sync
+# 5. forge-load module
 # ------------------------------------------------------------------
 echo ""
-echo "--- Loader sync (lib/load.sh) ---"
-for mod in forge-obsidian forge-steering forge-avatar forge-tlp forge-journals forge-reflect; do
-  mod_loader="$FORGE_ROOT/Modules/$mod/lib/load.sh"
-  if [ ! -f "$mod_loader" ]; then
-    fail "$mod — lib/load.sh missing"
-  elif diff -q "$FORGE_ROOT/Core/lib/load.sh" "$mod_loader" >/dev/null 2>&1; then
-    ok "$mod — in sync"
-  else
-    warn "$mod — lib/load.sh differs from Core"
-  fi
-done
+echo "--- forge-load ---"
+[ -f "$FORGE_ROOT/Modules/forge-load/module.yaml" ] \
+  && ok "forge-load/module.yaml" \
+  || fail "forge-load/module.yaml missing"
+[ -f "$FORGE_ROOT/Modules/forge-load/src/load.sh" ] \
+  && ok "forge-load/src/load.sh" \
+  || fail "forge-load/src/load.sh missing"
+# Verify load.sh sources cleanly
+if bash -c "source '$FORGE_ROOT/Modules/forge-load/src/load.sh' && type load_context &>/dev/null" 2>/dev/null; then
+  ok "forge-load — load_context available"
+else
+  fail "forge-load — load_context not available after sourcing"
+fi
 
 # ------------------------------------------------------------------
 # 6. Rust binaries
