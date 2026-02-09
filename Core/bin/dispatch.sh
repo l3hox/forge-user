@@ -47,14 +47,37 @@ fi
 # shellcheck source=parser.sh
 source "$FORGE_ROOT/Core/lib/parser.sh"
 
+# _resolve_module_config MOD
+# Returns config.yaml if it exists, else defaults.yaml, else "".
+_resolve_module_config() {
+  local mod_dir="$MODULE_BASE/$1"
+  if [ -f "$mod_dir/config.yaml" ]; then
+    echo "$mod_dir/config.yaml"
+  elif [ -f "$mod_dir/defaults.yaml" ]; then
+    echo "$mod_dir/defaults.yaml"
+  fi
+}
+
 # module_handles_event MOD EVENT
 # Check if a module handles the given event.
-# Tier 1: read events from module.yaml. Fall back to hook file existence.
+# Priority: config.yaml/defaults.yaml events → module.yaml events → hook file existence.
 module_handles_event() {
   local mod="$1" event="$2"
-  local module_yaml="$MODULE_BASE/$mod/module.yaml"
 
-  # Tier 1: check module.yaml events field
+  # Tier 0: config override (config.yaml → defaults.yaml)
+  # If config has an events: key at all, it's authoritative — even if empty.
+  # events: [] means "no events" (explicit disable), not "fall through."
+  local config
+  config=$(_resolve_module_config "$mod")
+  if [ -n "$config" ] && grep -q '^events:' "$config"; then
+    local config_events
+    config_events=$(parse_yaml_list "$config" "events")
+    [ -n "$config_events" ] && echo "$config_events" | grep -qx "$event" && return 0
+    return 1
+  fi
+
+  # Tier 1: module.yaml events field
+  local module_yaml="$MODULE_BASE/$mod/module.yaml"
   if [ -f "$module_yaml" ]; then
     local events
     events=$(parse_yaml_list "$module_yaml" "events")

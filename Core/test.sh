@@ -358,11 +358,17 @@ printf '\n=== integration: forge-obsidian ===\n'
 
 OBSIDIAN_MOD="$CORE_DIR/../Modules/forge-obsidian"
 if [ -d "$OBSIDIAN_MOD" ]; then
-  # Dispatch mode
+  # Dispatch mode — defaults.yaml has events: [SessionStart] so obsidian emits metadata
   result=$(bash "$CORE_DIR/bin/dispatch.sh" SessionStart < /dev/null 2>/dev/null) || true
   assert_contains "dispatch: obsidian metadata emitted" "name: ObsidianConventions" "$result"
 
-  # Standalone mode
+  # Dispatch mode — config.yaml override with events: [] disables SessionStart
+  printf 'events: []\n' > "$OBSIDIAN_MOD/config.yaml"
+  result=$(bash "$CORE_DIR/bin/dispatch.sh" SessionStart < /dev/null 2>/dev/null) || true
+  assert_not_contains "dispatch: config override disables obsidian" "ObsidianConventions" "$result"
+  command rm -f "$OBSIDIAN_MOD/config.yaml"
+
+  # Standalone mode (hook runs directly, no dispatch config check)
   result=$(bash -c 'CLAUDE_PLUGIN_ROOT='"$OBSIDIAN_MOD"' bash '"$OBSIDIAN_MOD"'/hooks/session-start.sh < /dev/null 2>/dev/null') || true
   assert_contains "standalone: obsidian metadata emitted" "name: ObsidianConventions" "$result"
   assert_contains "standalone: body content" "wikilinks" "$result"
