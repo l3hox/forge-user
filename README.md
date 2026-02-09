@@ -135,8 +135,8 @@ resolve_path      PATH MOD_ROOT PROJ_ROOT  # module-local → project fallback
 Routes hook events to modules in `forge.yaml` order. Checks `module.yaml` `events` field for Tier 1 routing (falls back to file-existence check).
 
 ```bash
-bash Core/dispatch.sh SessionStart    # fire SessionStart hooks
-bash Core/dispatch.sh PreToolUse      # fire PreToolUse hooks
+bash Core/bin/dispatch.sh SessionStart    # fire SessionStart hooks
+bash Core/bin/dispatch.sh PreToolUse      # fire PreToolUse hooks
 ```
 
 ## Testing

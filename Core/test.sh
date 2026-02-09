@@ -71,8 +71,8 @@ assert_empty() {
 }
 
 # Source libraries once (main shell — counters propagate)
-source "$CORE_DIR/parser.sh"
-source "$CORE_DIR/load.sh"
+source "$CORE_DIR/lib/parser.sh"
+source "$CORE_DIR/lib/load.sh"
 
 # ============================================================
 # parser.sh
@@ -359,16 +359,132 @@ printf '\n=== integration: forge-obsidian ===\n'
 OBSIDIAN_MOD="$CORE_DIR/../Modules/forge-obsidian"
 if [ -d "$OBSIDIAN_MOD" ]; then
   # Dispatch mode
-  result=$(bash "$CORE_DIR/dispatch.sh" SessionStart < /dev/null 2>/dev/null) || true
-  assert_contains "dispatch: obsidian metadata emitted" "name: Obsidian Conventions" "$result"
+  result=$(bash "$CORE_DIR/bin/dispatch.sh" SessionStart < /dev/null 2>/dev/null) || true
+  assert_contains "dispatch: obsidian metadata emitted" "name: ObsidianConventions" "$result"
 
   # Standalone mode
   result=$(bash -c 'CLAUDE_PLUGIN_ROOT='"$OBSIDIAN_MOD"' bash '"$OBSIDIAN_MOD"'/hooks/session-start.sh < /dev/null 2>/dev/null') || true
-  assert_contains "standalone: obsidian metadata emitted" "name: Obsidian Conventions" "$result"
+  assert_contains "standalone: obsidian metadata emitted" "name: ObsidianConventions" "$result"
   assert_contains "standalone: body content" "wikilinks" "$result"
 else
   printf '  SKIP  forge-obsidian not found\n'
 fi
+
+# ============================================================
+# _resolve_config
+# ============================================================
+printf '\n=== _resolve_config ===\n'
+
+setup
+source "$CORE_DIR/lib/load.sh"
+
+# config.yaml takes precedence
+mkdir -p "$_tmpdir/mod-cfg"
+printf 'user: []\n' > "$_tmpdir/mod-cfg/defaults.yaml"
+printf 'user:\n  - custom.md\n' > "$_tmpdir/mod-cfg/config.yaml"
+result=$(_resolve_config "$_tmpdir/mod-cfg")
+assert_eq "_resolve_config: config.yaml wins" "$_tmpdir/mod-cfg/config.yaml" "$result"
+
+# Falls back to defaults.yaml
+mkdir -p "$_tmpdir/mod-def"
+printf 'user: []\n' > "$_tmpdir/mod-def/defaults.yaml"
+result=$(_resolve_config "$_tmpdir/mod-def")
+assert_eq "_resolve_config: defaults.yaml fallback" "$_tmpdir/mod-def/defaults.yaml" "$result"
+
+# Neither file → empty
+mkdir -p "$_tmpdir/mod-none"
+result=$(_resolve_config "$_tmpdir/mod-none")
+assert_eq "_resolve_config: no config → empty" "" "$result"
+
+# ============================================================
+# load_user_content
+# ============================================================
+printf '\n=== load_user_content ===\n'
+
+setup
+source "$CORE_DIR/lib/load.sh"
+
+# With user content
+mkdir -p "$_tmpdir/uc-mod"
+printf -- '---\ntitle: Extra\n---\n\n## Extra Rules\n\n- Custom rule\n' > "$_tmpdir/uc-mod/extra.md"
+cat > "$_tmpdir/uc-mod/defaults.yaml" <<'YAML'
+system: []
+user:
+  - extra.md
+metadata: {}
+YAML
+result=$(load_user_content "$_tmpdir/uc-mod" "$_tmpdir")
+assert_contains "load_user_content: has body" "Custom rule" "$result"
+# Frontmatter should be stripped
+[[ "$result" != *"title: Extra"* ]] && {
+  printf '  PASS  load_user_content: frontmatter stripped\n'
+  PASS=$((PASS + 1))
+} || {
+  printf '  FAIL  load_user_content: frontmatter stripped\n'
+  FAIL=$((FAIL + 1))
+}
+
+# Empty user list
+setup
+mkdir -p "$_tmpdir/uc-empty"
+cat > "$_tmpdir/uc-empty/defaults.yaml" <<'YAML'
+system: []
+user: []
+YAML
+result=$(load_user_content "$_tmpdir/uc-empty" "$_tmpdir")
+assert_eq "load_user_content: empty user → no output" "" "$result"
+
+# ============================================================
+# !`command` processing
+# ============================================================
+printf '\n=== !command processing ===\n'
+
+setup
+source "$CORE_DIR/lib/load.sh"
+
+# SKILL.md with inline content + !`command`
+mkdir -p "$_tmpdir/cmd-mod"
+cat > "$_tmpdir/cmd-mod/skill.md" <<'MD'
+---
+name: TestSkill
+description: Test skill
+---
+
+## Test Content
+
+- Inline rule
+
+!`echo "dynamic content injected"`
+MD
+cat > "$_tmpdir/cmd-mod/defaults.yaml" <<'YAML'
+system:
+  - skill.md
+user: []
+metadata:
+  name: name
+  description: description
+YAML
+result=$(load_context "$_tmpdir/cmd-mod" "$_tmpdir")
+assert_contains "!command: inline content present" "Inline rule" "$result"
+assert_contains "!command: dynamic content injected" "dynamic content injected" "$result"
+# The !` line itself should not appear
+[[ "$result" != *'!`'* ]] && {
+  printf '  PASS  !command: backtick line removed\n'
+  PASS=$((PASS + 1))
+} || {
+  printf '  FAIL  !command: backtick line removed\n'
+  FAIL=$((FAIL + 1))
+}
+
+# --index-only should NOT execute commands
+result=$(load_context "$_tmpdir/cmd-mod" "$_tmpdir" --index-only)
+[[ "$result" != *"dynamic content"* ]] && {
+  printf '  PASS  !command: --index-only skips execution\n'
+  PASS=$((PASS + 1))
+} || {
+  printf '  FAIL  !command: --index-only skips execution\n'
+  FAIL=$((FAIL + 1))
+}
 
 # ============================================================
 # Summary

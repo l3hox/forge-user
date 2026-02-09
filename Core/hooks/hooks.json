@@ -1,0 +1,31 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {"hooks": [{"type": "command", "command": "bash ${CLAUDE_PLUGIN_ROOT}/Core/bin/dispatch.sh SessionStart"}]}
+    ],
+    "PreToolUse": [
+      {"matcher": "", "hooks": [{"type": "command", "command": "bash ${CLAUDE_PLUGIN_ROOT}/Core/bin/dispatch.sh PreToolUse"}]}
+    ],
+    "PostToolUse": [
+      {"matcher": "", "hooks": [{"type": "command", "command": "bash ${CLAUDE_PLUGIN_ROOT}/Core/bin/dispatch.sh PostToolUse"}]}
+    ],
+    "Stop": [
+      {"hooks": [{"type": "command", "command": "bash ${CLAUDE_PLUGIN_ROOT}/Core/bin/dispatch.sh Stop"}]}
+    ],
+    "PreCompact": [
+      {"hooks": [{"type": "command", "command": "bash ${CLAUDE_PLUGIN_ROOT}/Core/bin/dispatch.sh PreCompact"}]}
+    ],
+    "UserPromptSubmit": [
+      {"hooks": [{"type": "command", "command": "bash ${CLAUDE_PLUGIN_ROOT}/Core/bin/dispatch.sh UserPromptSubmit"}]}
+    ],
+    "SubagentStop": [
+      {"hooks": [{"type": "command", "command": "bash ${CLAUDE_PLUGIN_ROOT}/Core/bin/dispatch.sh SubagentStop"}]}
+    ],
+    "SessionEnd": [
+      {"hooks": [{"type": "command", "command": "bash ${CLAUDE_PLUGIN_ROOT}/Core/bin/dispatch.sh SessionEnd"}]}
+    ],
+    "Notification": [
+      {"hooks": [{"type": "command", "command": "bash ${CLAUDE_PLUGIN_ROOT}/Core/bin/dispatch.sh Notification"}]}
+    ]
+  }
+}

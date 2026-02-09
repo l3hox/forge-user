@@ -217,9 +217,11 @@ fi
 echo ""
 echo "--- Forge shared libraries ---"
 
-[ -f "$SCRIPT_DIR/Core/ensure-built.sh" ] && ok "forge-core (ensure-built.sh)" || { fail "forge-core missing — shared build utilities"; MISSING=$((MISSING + 1)); }
-[ -f "$SCRIPT_DIR/Core/strip-front.sh" ] && ok "forge-core (strip-front.sh)" || { fail "forge-core missing — strip-front shared library"; MISSING=$((MISSING + 1)); }
-[ -f "$SCRIPT_DIR/Core/dispatch.sh" ] && ok "forge-core (dispatch.sh)" || { fail "forge-core missing — module dispatcher"; MISSING=$((MISSING + 1)); }
+[ -f "$SCRIPT_DIR/Core/lib/ensure-built.sh" ] && ok "forge-core (ensure-built.sh)" || { fail "forge-core missing — shared build utilities"; MISSING=$((MISSING + 1)); }
+[ -f "$SCRIPT_DIR/Core/lib/strip-front.sh" ] && ok "forge-core (strip-front.sh)" || { fail "forge-core missing — strip-front shared library"; MISSING=$((MISSING + 1)); }
+[ -f "$SCRIPT_DIR/Core/bin/dispatch.sh" ] && ok "forge-core (dispatch.sh)" || { fail "forge-core missing — module dispatcher"; MISSING=$((MISSING + 1)); }
+[ -f "$SCRIPT_DIR/Core/bin/forge-init.sh" ] && ok "forge-core (forge-init.sh)" || { fail "forge-core missing — adapter init script"; MISSING=$((MISSING + 1)); }
+[ -f "$SCRIPT_DIR/Core/bin/forge-update.sh" ] && ok "forge-core (forge-update.sh)" || { fail "forge-core missing — adapter update script"; MISSING=$((MISSING + 1)); }
 for mod in forge-obsidian forge-steering forge-avatar forge-tlp forge-journals forge-reflect; do
   mod_dir="$SCRIPT_DIR/Modules/$mod"
   if [ -f "$mod_dir/module.yaml" ]; then

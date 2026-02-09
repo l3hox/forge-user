@@ -9,7 +9,7 @@
 # Exit: 0 = allow, 2 = block (gate mode)
 set -euo pipefail
 
-FORGE_ROOT="${CLAUDE_PLUGIN_ROOT:-$(builtin cd "$(dirname "$0")/.." && pwd)}"
+FORGE_ROOT="${CLAUDE_PLUGIN_ROOT:-$(builtin cd "$(dirname "$0")/../.." && pwd)}"
 MODULE_BASE="$FORGE_ROOT/Modules"
 HOOK_EVENT="${1:?Usage: dispatch.sh <EventName>}"
 
@@ -45,7 +45,7 @@ fi
 
 # --- Source parser for Tier 1 metadata checks ---
 # shellcheck source=parser.sh
-source "$FORGE_ROOT/Core/parser.sh"
+source "$FORGE_ROOT/Core/lib/parser.sh"
 
 # module_handles_event MOD EVENT
 # Check if a module handles the given event.
@@ -105,7 +105,7 @@ for mod in "${MODULES[@]}"; do
 
   export FORGE_MODULE_ROOT="$MODULE_BASE/$mod"
   export FORGE_ROOT
-  export FORGE_LIB="$FORGE_ROOT/Core"
+  export FORGE_LIB="$FORGE_ROOT/Core/lib"
 
   MODULE_OUTPUT=""
   MODULE_EXIT=0
