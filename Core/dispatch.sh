@@ -43,10 +43,35 @@ fi
 
 [ ${#MODULES[@]} -eq 0 ] && exit 0
 
+# --- Source parser for Tier 1 metadata checks ---
+# shellcheck source=parser.sh
+source "$FORGE_ROOT/Core/parser.sh"
+
+# module_handles_event MOD EVENT
+# Check if a module handles the given event.
+# Tier 1: read events from module.yaml. Fall back to hook file existence.
+module_handles_event() {
+  local mod="$1" event="$2"
+  local module_yaml="$MODULE_BASE/$mod/module.yaml"
+
+  # Tier 1: check module.yaml events field
+  if [ -f "$module_yaml" ]; then
+    local events
+    events=$(parse_yaml_list "$module_yaml" "events")
+    if [ -n "$events" ]; then
+      echo "$events" | grep -qx "$event" && return 0
+      return 1
+    fi
+  fi
+
+  # Fallback: check hook file existence
+  [ -f "$MODULE_BASE/$mod/hooks/$HOOK_FILE" ]
+}
+
 # --- Fast exit: check if any module handles this event ---
 HAS_HANDLER=false
 for mod in "${MODULES[@]}"; do
-  if [ -f "$MODULE_BASE/$mod/hooks/$HOOK_FILE" ]; then
+  if module_handles_event "$mod" "$HOOK_EVENT"; then
     HAS_HANDLER=true
     break
   fi
@@ -74,6 +99,8 @@ COMBINED_OUTPUT=""
 
 for mod in "${MODULES[@]}"; do
   HOOK_SCRIPT="$MODULE_BASE/$mod/hooks/$HOOK_FILE"
+  # Tier 1 metadata check + hook file existence
+  module_handles_event "$mod" "$HOOK_EVENT" || continue
   [ -f "$HOOK_SCRIPT" ] || continue
 
   export FORGE_MODULE_ROOT="$MODULE_BASE/$mod"
