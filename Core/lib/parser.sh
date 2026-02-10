@@ -58,6 +58,7 @@ parse_yaml_list() {
       if (/^[[:space:]]*-/) {
         val = $0
         sub(/^[[:space:]]*-[[:space:]]*/, "", val)
+        sub(/[[:space:]]+#.*$/, "", val)
         gsub(/^["'"'"']|["'"'"']$/, "", val)
         if (val != "") print val
       }

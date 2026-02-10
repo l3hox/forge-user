@@ -12,6 +12,7 @@ set -euo pipefail
 
 FORGE_ROOT="$(builtin cd "$(dirname "$0")/../.." && pwd)"
 source "$FORGE_ROOT/Core/lib/strip-front.sh"
+source "$FORGE_ROOT/Core/lib/parser.sh"
 
 # --- Defaults ---
 PLATFORM=""
@@ -147,6 +148,68 @@ $BODY
 $SYSTEM
 ENDOFFILE
   echo "  wrote claude-code/CLAUDE.md"
+
+  # --- Auto-discover skills and generate plugin.json ---
+  local -a skills=() commands=()
+
+  # Core skills
+  [ -d "$FORGE_ROOT/Core/skills" ] && skills+=("./Core/skills")
+
+  # Walk forge.yaml modules for skills/, commands/, and steering paths
+  local -a modules=()
+  if [ -f "$FORGE_ROOT/forge.yaml" ]; then
+    while IFS= read -r mod; do
+      [ -n "$mod" ] && modules+=("$mod")
+    done < <(parse_yaml_list "$FORGE_ROOT/forge.yaml" "modules")
+  fi
+
+  for mod in "${modules[@]}"; do
+    local mod_dir="$FORGE_ROOT/Modules/$mod"
+    [ -d "$mod_dir/skills" ] && skills+=("./Modules/$mod/skills")
+    [ -d "$mod_dir/commands" ] && commands+=("./Modules/$mod/commands")
+
+    # Steering paths with SkillName/SKILL.md structure become skill directories
+    local config="$mod_dir/config.yaml"
+    [ -f "$config" ] || continue
+    while IFS= read -r spath; do
+      [ -z "$spath" ] && continue
+      local abs_spath
+      if [[ "$spath" == /* ]]; then abs_spath="$spath"; else abs_spath="$FORGE_ROOT/$spath"; fi
+      if [ -d "$abs_spath" ] && compgen -G "$abs_spath/*/SKILL.md" >/dev/null; then
+        skills+=("./$spath")
+      fi
+    done < <(parse_yaml_list "$config" "steering")
+  done
+
+  # Write plugin.json — preserve static fields, update dynamic arrays
+  mkdir -p "$FORGE_ROOT/.claude-plugin"
+  python3 - "$FORGE_ROOT/.claude-plugin/plugin.json" "${skills[@]}" -- "${commands[@]}" <<'PYSCRIPT'
+import json, sys, os
+args = sys.argv[1:]
+outpath = args[0]
+sep = args.index("--")
+skills = args[1:sep]
+commands = args[sep+1:]
+
+if os.path.exists(outpath):
+    with open(outpath) as f:
+        pj = json.load(f)
+else:
+    pj = {
+        "name": "forge-core",
+        "description": "Forge Framework — module dispatcher for AI coding tools.",
+        "author": {"name": "N4M3Z"},
+        "hooks": "./Core/hooks/hooks.json"
+    }
+
+pj["commands"] = commands
+pj["skills"] = skills
+
+with open(outpath, 'w') as f:
+    json.dump(pj, f, indent=2, ensure_ascii=False)
+    f.write('\n')
+PYSCRIPT
+  echo "  wrote .claude-plugin/plugin.json"
 }
 
 generate_copilot() {
