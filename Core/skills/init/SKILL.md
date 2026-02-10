@@ -1,5 +1,5 @@
 ---
-name: forge-init
+name: Init
 description: Initialize Forge for a platform. This skill should be used when the user asks to set up Forge, initialize Forge, configure a new platform adapter, scaffold content templates, or run "forge init". Handles platform detection, content scaffolding, and initial config generation.
 version: 0.1.0
 ---
@@ -42,4 +42,4 @@ bash Core/bin/forge-init.sh --force
 3. **Creates `forge.local.yaml`** with platform and content path
 4. **Generates platform config** by calling `forge-update`
 
-After init, edit the scaffolded files in `Orchestration/` and run `/forge-update` to regenerate.
+After init, edit the scaffolded files in `Orchestration/` and run `/Update` to regenerate.

@@ -1,5 +1,5 @@
 ---
-name: forge-update
+name: Update
 description: Regenerate platform config files from content. This skill should be used when the user asks to update adapters, regenerate configs, rebuild platform files, refresh adapter output, or run "forge update". Reads forge.local.yaml and rebuilds from source content + SYSTEM defaults.
 version: 0.1.0
 ---
@@ -20,7 +20,7 @@ bash Core/bin/forge-update.sh
 bash Core/bin/forge-update.sh --platform cursor
 ```
 
-Requires `forge.local.yaml` to exist (created by `/forge-init`), unless `--platform` is specified.
+Requires `forge.local.yaml` to exist (created by `/Init`), unless `--platform` is specified.
 
 ## What It Does
 

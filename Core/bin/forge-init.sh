@@ -107,8 +107,8 @@ else
 
   mkdir -p "$CONTENT_DIR"
   mkdir -p "$CONTENT_DIR/Agents"
-  mkdir -p "$CONTENT_DIR/Memory/Decisions"
-  mkdir -p "$CONTENT_DIR/Memory/Learnings"
+  mkdir -p "$CONTENT_DIR/Memory/Imperatives"
+  mkdir -p "$CONTENT_DIR/Memory/Insights"
   mkdir -p "$CONTENT_DIR/Memory/Ideas"
   mkdir -p "$CONTENT_DIR/Patterns"
   mkdir -p "$CONTENT_DIR/Templates"

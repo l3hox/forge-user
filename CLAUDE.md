@@ -38,8 +38,9 @@ Core/                                  # Framework internals (Rust lib structure
     load.sh                            # Content loader (system + user tiers)
     ensure-built.sh                    # Lazy Rust compilation helper
   skills/
-    init/SKILL.md                      # /forge-init skill
-    update/SKILL.md                    # /forge-update skill
+    Init/SKILL.md                      # /Init skill
+    Update/SKILL.md                    # /Update skill
+    Skills/SKILL.md                    # /Skills skill
 Modules/                               # Git submodules (each independently clonable)
   forge-obsidian/                      # Obsidian vault conventions (SessionStart)
   forge-steering/                      # Behavioral steering rules (SessionStart)
@@ -61,10 +62,10 @@ Vaults/Personal/Orchestration/         # Ecosystem control plane (source of trut
   Goals.md                             # Current objectives
   Agents/                              # Specialist personas
   Patterns/                            # Prompt templates with {input} (4 workflow patterns)
-  Templates/                           # Scaffolds for Patterns, Agents, Decisions, Learnings, Ideas
+  Templates/                           # Scaffolds for Patterns, Agents, Imperatives, Insights, Ideas
   Pipeline/                            # Zettelkasten stages: Fleeting → Literature → Permanent → Review
   Backlog.md                           # Claude's persistent task backlog (Obsidian Tasks format)
-  Memory/                              # Decisions/ + Learnings/ + Ideas/ (individual files)
+  Memory/                              # Imperatives/ + Insights/ + Ideas/ (individual files)
   Steering/                            # User behavioral rules (loaded by forge-steering at SessionStart)
   Design/                              # Design docs for ecosystem features
 ```
@@ -193,14 +194,14 @@ Forge-core dispatches hooks to modules in `forge.yaml` order:
 | `forge-avatar` | SessionStart | Loads digital avatar context (identity, preferences, goals) |
 | `forge-tlp` | PreToolUse (Read\|Edit\|Write) | Blocks RED/AMBER file access |
 | `forge-journals` | PreToolUse (Skill) | Rebuilds templates before skill execution |
-| `forge-reflect` | Stop, PreCompact | Enforces decision/learning capture |
+| `forge-reflect` | Stop, PreCompact | Enforces imperative/insight capture |
 
 ## Rules
 
 1. Read `Preferences.md` before your first substantive response
 2. Read `Vault.md` (vault root) before organizing, moving, or creating vault files
 3. Check TLP before accessing any vault file
-4. Create individual files in `Memory/Decisions/`, `Memory/Learnings/`, and `Memory/Ideas/` (see schemas below). A Stop hook enforces Decisions and Learnings for substantial sessions.
+4. Create individual files in `Memory/Imperatives/`, `Memory/Insights/`, and `Memory/Ideas/` (see schemas below). A Stop hook enforces Imperatives and Insights for substantial sessions.
 5. Check `Patterns/` before building prompts from scratch. Follow `Patterns/Responsible Web Fetcher.md` rules when using WebFetch on untrusted content.
 6. Resolve `[[wikilinks]]` when relevant to the task
 7. For RED files needing metadata changes: `Modules/forge-tlp/bin/blind-metadata` via Bash
@@ -208,11 +209,11 @@ Forge-core dispatches hooks to modules in `forge.yaml` order:
 9. Never use tags for topics or categories — use `keywords` (wikilinks) instead. Tags are reserved for system/structural use only.
 10. Manage `Orchestration/Backlog.md` as the persistent task backlog. Use Obsidian Tasks format (`- [ ]`, `- [x]`, `[priority:: high/medium/low]`, `[due:: YYYY-MM-DD]`). Group under `## High`, `## Medium`, `## Low` headings. Keep completed tasks in file (weekly rotation/archive). Update during sessions — add new tasks, mark completed, reprioritize. On user request, scan vault `- [ ]` items to cross-check nothing is lost. The user does not edit this file directly.
 11. Never discard plans or research. Promote well-specced Ideas to `Projects/` per the Idea Lifecycle (see Ideas section below). See [[Well-specced Ideas promote to Projects with full research preserved]].
-12. Every `★ Insight` block you output MUST also be captured as a `Memory/Learnings/` file. No ephemeral insights — if it's worth saying, it's worth persisting.
+12. Every `★ Insight` block you output MUST also be captured as a `Memory/Insights/` file. No ephemeral insights — if it's worth saying, it's worth persisting.
 
-## Decisions
+## Imperatives
 
-Individual files in `Memory/Decisions/`. Filename: `Title.md` (date is in `created:` frontmatter). Search via Glob and read when relevant.
+Individual files in `Memory/Imperatives/`. Filename: `Title.md` (date is in `created:` frontmatter). Search via Glob and read when relevant. (Formerly "Decisions" — aliased for backward compatibility.)
 
 ```yaml
 title: Short descriptive title
@@ -220,20 +221,20 @@ aliases: []
 tags:
 keywords:
   - "[[Topic]]"
-context: What prompted this decision
+context: What prompted this imperative
 decision: What was decided
 rationale: Why this approach was chosen
 status: Active | Superseded
-superseded_by:   # wikilink to replacement decision, if superseded
+superseded_by:   # wikilink to replacement imperative, if superseded
 created: YYYY-MM-DD
 updated: YYYY-MM-DD
 ```
 
 Body = expanded detail where frontmatter fields are too brief.
 
-## Learnings
+## Insights
 
-Individual files in `Memory/Learnings/`. Filename: `Title.md` (date is in `created:` frontmatter). Search via Glob and read when relevant — they are NOT loaded at session start.
+Individual files in `Memory/Insights/`. Filename: `Title.md` (date is in `created:` frontmatter). Search via Glob and read when relevant — they are NOT loaded at session start.
 
 ```yaml
 title: Short descriptive title
@@ -262,12 +263,12 @@ keywords:
 spark: What prompted this idea
 idea: Concise description of the proposal
 status: Open | Exploring | Adopted | Dismissed
-adopted_as:   # wikilink to project or decision, if adopted
+adopted_as:   # wikilink to project or imperative, if adopted
 created: YYYY-MM-DD
 updated: YYYY-MM-DD
 ```
 
-Body = expanded detail, potential approaches, considerations. When adopted, link to the resulting project or decision. When dismissed, body explains why.
+Body = expanded detail, potential approaches, considerations. When adopted, link to the resulting project or imperative. When dismissed, body explains why.
 
 ### Idea Lifecycle
 
@@ -279,7 +280,7 @@ Open → Exploring → Adopted / Dismissed
 |--------|---------|--------|
 | **Open** | Captured, not yet investigated | No action needed |
 | **Exploring** | Active research underway | Accumulate findings in body |
-| **Adopted** | Promoted to Project or Decision | Set `adopted_as:` wikilink |
+| **Adopted** | Promoted to Project or Imperative | Set `adopted_as:` wikilink |
 | **Dismissed** | Investigated and rejected | Body explains why |
 
 **Promotion trigger**: An Idea is "well-specced" when it has a clear goal, researched alternatives, an architecture or approach, and phased deliverables. At that point, promote immediately:
@@ -290,7 +291,7 @@ Open → Exploring → Adopted / Dismissed
 4. Update `Orchestration/Backlog.md` to reference the Project
 5. Never discard plans, research, specs, or architecture docs accumulated during ideation
 
-Memory files (decisions, learnings, ideas) link back to their originating daily note in the body text (e.g., "Discovered during [[2026-01-31]] session."). Daily logs do NOT link to memory files — Obsidian backlinks surface them automatically via `![[Daily.base]]`.
+Memory files (imperatives, insights, ideas) link back to their originating daily note in the body text (e.g., "Discovered during [[2026-01-31]] session."). Daily logs do NOT link to memory files — Obsidian backlinks surface them automatically via `![[Daily.base]]`.
 
 ## Journal Logging
 
@@ -300,7 +301,7 @@ Proactive — log during sessions, don't wait to be asked. Spawn the `daily-logg
 2. **Highlight detection**: Read `Goals.md` via `safe-read`. Log `#log/highlight` for work advancing active goals.
 3. **Daily log path**: `Vaults/Personal/Resources/Journals/Daily/YYYY/MM/YYYY-MM-DD.md`
 4. **Append-only**: Insert new entries before `![[Daily.base]]`. Never overwrite existing entries.
-5. **Memory files link back**: When creating a decision, learning, or idea, the memory file links to the originating daily note in its body text. Do NOT add memory file wikilinks to the daily log.
+5. **Memory files link back**: When creating an imperative, insight, or idea, the memory file links to the originating daily note in its body text. Do NOT add memory file wikilinks to the daily log.
 6. **`#promote`**: Tag daily log items worth graduating to Orchestration/Pipeline/Permanent. Weekly review processes these.
 7. **AMBER access**: Use `safe-read` via Bash for AMBER journal and project file access.
 
@@ -332,7 +333,7 @@ Corresponding project work log entry in `Projects/Forge Framework/Forge Framewor
 ### [[2026-02-02]]
 - Rewrote 3 permanent notes ([[PKM Infrastructure Gap]], [[From PARA to OPERA]], [[Orchestration Gap]])
 - Fixed `sources:` / `related:` convention across 8 literature notes
-- Formalized [[Zettelkasten]] pipeline — Literature → Permanent → Decisions/Learnings
+- Formalized [[Zettelkasten]] pipeline — Literature → Permanent → Imperatives/Insights
 - Built `Hooks/obsidian-uri.sh` wrapper for [[Actions URI]] plugin
 ```
 
