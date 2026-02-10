@@ -1,3 +1,0 @@
-name: forge-load
-version: 0.1.0
-description: Lazy loading of skill metadata for non-Claude-Code providers.
