@@ -5,5 +5,13 @@
   "author": { "name": "N4M3Z" },
   "hooks": "./Core/hooks/hooks.json",
   "commands": ["./Modules/forge-reflect/commands"],
-  "skills": ["./Modules/forge-obsidian/skills", "./Modules/forge-journals/skills", "./Modules/forge-tlp/skills", "./Core/skills"]
+  "skills": [
+    "./Modules/forge-obsidian/skills",
+    "./Modules/forge-steering/skills",
+    "./Modules/forge-reflect/skills",
+    "./Modules/forge-journals/skills",
+    "./Modules/forge-tlp/skills",
+    "./Core/skills",
+    "./Vaults/Personal/Orchestration/Steering"
+  ]
 }
