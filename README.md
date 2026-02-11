@@ -42,17 +42,19 @@ Core/                              # Framework engine (Rust lib structure)
 │   ├── load.sh                    # Content loader (load_context)
 │   └── ensure-built.sh            # Lazy Rust compilation helper
 ├── skills/
-│   ├── init/SKILL.md              # /forge-init skill
-│   └── update/SKILL.md            # /forge-update skill
+│   ├── Init/SKILL.md              # /Init — scaffold + generate platform config
+│   ├── Update/SKILL.md            # /Update — regenerate configs from content
+│   ├── Skills/SKILL.md            # /Skills — list all registered skills
+│   └── Permissions/SKILL.md       # /Permissions — audit settings.local.json
 └── test.sh                        # Core library tests (52 tests)
 
 Modules/                           # Git submodules (independently clonable)
-├── forge-obsidian/                # Obsidian vault conventions (SessionStart)
-├── forge-steering/                # Behavioral steering rules (SessionStart)
-├── forge-avatar/                  # Digital avatar + scaffolding templates (SessionStart)
-├── forge-tlp/                     # TLP file access control (PreToolUse, Rust)
-├── forge-journals/                # Journal ops (PreToolUse, Rust + shell)
-└── forge-reflect/                 # Session reflection (Stop, PreCompact, Rust)
+├── forge-avatar/                  # Identity — digital avatar, preferences, goals (SessionStart)
+├── forge-steering/                # Behaviour — AI Steering Rules (SessionStart)
+├── forge-obsidian/                # Behaviour — Obsidian vault conventions (SessionStart)
+├── forge-tlp/                     # Behaviour — TLP file access control (PreToolUse, Rust)
+├── forge-journals/                # Behaviour — journal conventions + ops (PreToolUse, Rust + shell)
+└── forge-reflect/                 # Behaviour — reflection enforcement + memory (Stop, PreCompact, Rust)
 
 Adapters/                          # Generated output (never edit directly)
 ├── claude-code/CLAUDE.md
@@ -60,6 +62,78 @@ Adapters/                          # Generated output (never edit directly)
 ├── copilot/copilot-instructions.md
 └── opencode/AGENTS.md + forge-plugin.ts
 ```
+
+## Three-Layer Architecture
+
+Modules and vault content separate three concerns (following [PAI](https://github.com/danielmiessler/Personal_AI_Infrastructure)'s model):
+
+| Layer | Source | Purpose |
+|-------|--------|---------|
+| **Identity** | `forge-avatar` | Who the user is — goals, preferences, digital avatar |
+| **Behaviour** | All modules | How the AI should behave — steering rules, access control, vault conventions, journal conventions, reflection enforcement |
+| **Knowledge** | Vault content + skills | What the AI knows — accumulated insights, imperatives, ideas, patterns, and operational skills |
+
+**Identity** is loaded once at session start. **Behaviour** modules enforce rules and conventions — forge-steering uses Statement/Bad/Correct format (adopted from [PAI](https://github.com/danielmiessler/Personal_AI_Infrastructure)'s AI Steering Rules) for AI guardrails; other modules enforce domain-specific conventions (TLP access, vault operations, journal formatting, reflection capture). **Knowledge** lives in the vault as Memory files and Patterns, loaded on demand.
+
+This separation prevents the common failure mode where identity, behavioural rules, and accumulated knowledge all get mixed into a single "system prompt" blob.
+
+### Example: Statement/Bad/Correct rule (forge-steering)
+
+```markdown
+### Simplicity First
+
+**Statement:** Prefer shell scripts over compiled tools, existing tools over new abstractions.
+
+**Bad:** Build a Rust CLI to parse YAML when `grep` + `awk` would work.
+
+**Correct:** Start with the simplest tool that solves the problem. Only escalate
+when the simple approach demonstrably fails.
+```
+
+Each rule has three parts: a Statement (what should happen), a Bad example (concrete wrong behavior), and a Correct example (concrete right behavior). This format gives the AI unambiguous behavioral anchors.
+
+### Vault Behaviour Workspace
+
+Behavioural skills can be authored in an Obsidian vault for iterative editing, then promoted to modules for GitHub distribution:
+
+```
+Vault workspace (Obsidian-visible)     Module (GitHub-shareable)
+Orchestration/Behaviour/               Modules/forge-steering/skills/
+├── MyNewRule/SKILL.md  ──/Promote──►  ├── MyNewRule/SKILL.md
+                        ◄──/Draft───   └── BehavioralSteering/SKILL.md
+```
+
+- `/Draft <SkillName>` pulls a module skill into the vault for editing
+- `/Promote <SkillName>` pushes a vault skill back to its target module
+- `source_module:` frontmatter tracks provenance during drafting
+
+`forge-update.sh` auto-injects the vault workspace into `plugin.json` when it contains active drafts (subdirectories with `SKILL.md` files). The workspace path is configured in `forge-steering/config.yaml` under `steering:`.
+
+## Skills
+
+Skills are markdown files (`SKILL.md`) that define operational capabilities. Claude Code discovers them via `plugin.json` at session start, loading only frontmatter (Tier 1). Full content loads on demand when relevant.
+
+| Module | Skill | Purpose |
+|--------|-------|---------|
+| **Core** | `/Init` | Scaffold + generate platform config |
+| **Core** | `/Update` | Regenerate configs from content |
+| **Core** | `/Skills` | List all registered skills |
+| **Core** | `/Permissions` | Audit and clean settings.local.json |
+| **forge-obsidian** | `/ObsidianConventions` | Vault file conventions (wikilinks, tags, frontmatter) |
+| **forge-obsidian** | `/VaultOperations` | TLP, patterns, preferences for vault work |
+| **forge-obsidian** | `/Draft` | Pull a module skill into vault for editing |
+| **forge-obsidian** | `/Promote` | Push a vault skill back to its module |
+| **forge-steering** | `/BehavioralSteering` | AI guardrails in Statement/Bad/Correct format |
+| **forge-tlp** | `/TLP` | TLP classification and access rules |
+| **forge-journals** | `/Log` | Append effort entry to daily journal |
+| **forge-journals** | `/DailyPlan` | Generate daily plan from calendar + backlog |
+| **forge-journals** | `/DailyReview` | End-of-day journal review |
+| **forge-journals** | `/WeeklyReview` | Weekly summary and goal tracking |
+| **forge-journals** | `/Timesheet` | Generate timesheet from effort entries |
+| **forge-journals** | `/BacklogJournals` | Backlog management and journal conventions |
+| **forge-reflect** | `/InsightCheck` | Check for uncaptured insights |
+| **forge-reflect** | `/SessionReflect` | End-of-session reflection prompt |
+| **forge-reflect** | `/MemoryInsights` | Memory capture conventions (insights, imperatives, ideas) |
 
 ## Three-Tier Loading
 
@@ -133,11 +207,124 @@ metadata:
 
 Path resolution: module-local first (`$MODULE_ROOT/path`), project-root fallback (`$PROJECT_ROOT/path`).
 
+## Content Delivery
+
+Forge-core has two parallel content delivery channels: **hooks** for event-driven enforcement, and **skills** for on-demand context. They're complementary — hooks enforce rules automatically (TLP blocking, reflection checks), while skills provide context the AI pulls when relevant.
+
+### Hook Pipeline
+
+```
+Claude Code event (e.g., PreToolUse)
+  → Core/hooks/hooks.json                    # registered with Claude Code
+    → Core/bin/dispatch.sh PreToolUse        # universal dispatcher
+      → forge.yaml                           # module execution order
+        → forge-tlp/hooks/pre-tool-use.sh    # first handler: TLP gate
+        → forge-journals/hooks/pre-tool-use.sh  # second handler: journal conventions
+```
+
+All Claude Code hook events route through a single `hooks.json` to `dispatch.sh`, which reads `forge.yaml` for the list of enabled modules and their execution order. Each module's `module.yaml` declares which events it handles.
+
+**Output modes** (determined by event type):
+
+| Mode | Events | Behaviour |
+|------|--------|-----------|
+| `concatenate` | SessionStart, PreCompact | All module outputs combined and emitted |
+| `gate` | PreToolUse, Stop, SubagentStop | First exit code 2 blocks the action |
+| `passive` | All others | Best-effort, output ignored |
+
+**Event routing priority**: `config.yaml` events (if present) → `module.yaml` events → hook file existence. Setting `events: []` in config.yaml explicitly disables all hooks for that module.
+
+### Skill Pipeline (Claude Code)
+
+Claude Code discovers skills natively — no hooks needed:
+
+```
+Session start
+  → plugin.json lists skill directories
+    → Claude Code reads SKILL.md frontmatter (Tier 1: ~30 tokens each)
+      → AI decides skill is relevant
+        → Claude Code loads full SKILL.md body
+          → DCI lines execute, injecting dynamic content
+```
+
+The key difference from hooks: skills are **lazy**. Frontmatter loads at session start (~30 tokens), but the full body only loads when the AI encounters a matching situation.
+
+### DCI (Dynamic Context Injection)
+
+SKILL.md files can contain executable lines that run when the skill body is loaded:
+
+```markdown
+---
+name: ObsidianConventions
+description: Vault conventions. USE WHEN working with Obsidian vault files.
+---
+
+## Obsidian Conventions
+
+- Use [[wikilinks]] liberally
+- Tags are reserved for system/structural use only
+
+!`"${CLAUDE_PLUGIN_ROOT}/hooks/skill-load.sh" 2>/dev/null`
+!`"${CLAUDE_PLUGIN_ROOT}/Modules/forge-obsidian/hooks/skill-load.sh" 2>/dev/null`
+```
+
+Lines starting with `` !` `` are executed by Claude Code at skill-load time. Their stdout is injected inline into the skill content. This is how skills pull in dynamic content without hardcoding it.
+
+**Two paths for standalone vs orchestrated mode**: Each SKILL.md has two DCI lines — one for when the module is the plugin root (standalone), one for when forge-core is the plugin root (orchestrated via `plugin.json`). The `2>/dev/null` ensures the non-matching path fails silently.
+
+### skill-load.sh
+
+Every module ships a `hooks/skill-load.sh` that DCI calls. It does two things:
+
+1. **External steering** — calls `forge-steering/bin/steer` to inject content from configured `steering:` paths (vault directories, User.md overrides)
+2. **User overrides** — cats the module's `User.md` file (gitignored) for personal customizations
+
+```bash
+#!/usr/bin/env bash
+# Standard skill-load.sh pattern
+MODULE_ROOT="$(builtin cd "$(dirname "$0")/.." && pwd)"
+PROJECT_ROOT="${FORGE_ROOT:-$(builtin cd "$MODULE_ROOT/../.." && pwd)}"
+
+# External steering (if forge-steering available)
+STEER="$PROJECT_ROOT/Modules/forge-steering/bin/steer"
+if [ -x "$STEER" ]; then "$STEER" "$MODULE_ROOT"; fi
+
+# User overrides
+USER_MD="$MODULE_ROOT/User.md"
+if [ -f "$USER_MD" ]; then cat "$USER_MD"; fi
+```
+
+forge-steering's own `skill-load.sh` is special — it reads `steering:` paths from `config.yaml`, walks those directories, strips frontmatter, and emits all vault steering content. This is how vault-authored behavioural rules get injected into the `BehavioralSteering` skill at load time.
+
+### Putting It Together
+
+A complete request lifecycle touching both channels:
+
+```
+1. Session start
+   ├── Hook: dispatch.sh SessionStart
+   │   ├── forge-obsidian/session-start.sh → metadata index (non-Claude-Code providers)
+   │   ├── forge-steering/session-start.sh → metadata index
+   │   └── forge-avatar/session-start.sh   → identity context
+   └── Skills: plugin.json → SKILL.md frontmatter loaded (Claude Code native)
+
+2. User asks to edit a vault file
+   ├── Hook: dispatch.sh PreToolUse
+   │   └── forge-tlp/pre-tool-use.sh → TLP gate (allow/block)
+   └── Skill: ObsidianConventions loads on demand
+       └── DCI: skill-load.sh → injects vault steering + User.md
+
+3. Session end
+   └── Hook: dispatch.sh Stop
+       └── forge-reflect/stop.sh → insight + reflect binaries
+           → blocks if substantial work without memory writes
+```
+
 ## Core Libraries
 
 ### load.sh
 
-Content loader. Ships with every module as `lib/load.sh` (standalone fallback). Core version wins when `FORGE_LIB` is set.
+Content loader used by SessionStart hooks for non-Claude-Code providers. Ships with every module as `lib/load.sh` (standalone fallback). Core version wins when `FORGE_LIB` is set.
 
 ```bash
 source load.sh
@@ -164,12 +351,14 @@ resolve_path      PATH MOD_ROOT PROJ_ROOT  # module-local → project fallback
 
 ### dispatch.sh
 
-Routes hook events to modules in `forge.yaml` order. Checks `module.yaml` `events` field for Tier 1 routing (falls back to file-existence check).
+Universal hook dispatcher. Routes events to modules in `forge.yaml` order.
 
 ```bash
 bash Core/bin/dispatch.sh SessionStart    # fire SessionStart hooks
 bash Core/bin/dispatch.sh PreToolUse      # fire PreToolUse hooks
 ```
+
+Reads enabled modules from `forge.yaml`, checks each module's event registration (config.yaml → module.yaml → file existence), captures stdin (JSON payload from Claude Code), and dispatches to each handler. Gate-mode events short-circuit on exit code 2.
 
 ## Testing
 
