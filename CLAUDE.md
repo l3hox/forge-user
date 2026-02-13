@@ -21,20 +21,24 @@ This environment has shell aliases that add interactive flags (`-i`) to common c
 
 ```
 CLAUDE.md                              # This file — routing + rules
-setup.sh                               # Bootstrap script — installs deps, builds modules
+Makefile                               # Build, install, test, check
 forge.yaml                             # Module execution order
-Core/                                  # Framework internals (Rust lib structure)
-  Cargo.toml                           # Rust package (future compiled tools)
-  src/lib.rs                           # Library crate root
+Core/                                  # Framework internals (Rust crate)
+  Cargo.toml                           # Rust package — yaml + dispatch binaries
+  src/
+    lib.rs                             # Library crate root
+    yaml.rs                            # Shared YAML utils (load_config, user_root)
+    bin/yaml.rs                        # YAML CLI binary (replaces parser.sh)
+    bin/dispatch.rs                    # Hook dispatcher binary (replaces dispatch.sh)
   bin/
-    dispatch.sh                        # Universal hook dispatcher
+    yaml                               # Shell wrapper — lazy-builds yaml binary
+    dispatch                           # Shell wrapper — lazy-builds dispatch binary
     forge-init.sh                      # Scaffold + generate platform config
     forge-update.sh                    # Regenerate configs from content
   hooks/
     hooks.json                         # Claude Code hook registration
   lib/
     strip-front.sh                     # YAML frontmatter stripper
-    parser.sh                          # YAML list/map/value parser
     load.sh                            # Content loader (system + user tiers)
     ensure-built.sh                    # Lazy Rust compilation helper
   skills/
@@ -100,10 +104,12 @@ Quick reference — CLI tools available via Bash (zero tokens until invoked, pre
 | `yt-dlp` | YouTube metadata, subtitles, audio download |
 | `sync-agents` | Deploy Obsidian agents to `~/.claude/agents/` |
 | `calendar-today.sh` | Quick calendar query wrapper for ekctl |
+| `himalaya` | Multi-account email CLI — Proton Mail, iCloud, Outlook via IMAP |
+| `m365` | Microsoft 365 pipeline — email, Teams, SharePoint, OneDrive, Planner via Graph API |
 
 ## Dependencies
 
-Run `./setup.sh` to install all dependencies, or `./setup.sh --check` for a dry-run audit.
+Run `make install` to build all binaries and symlink to `~/.local/bin`, or `make check` for a dry-run audit. Use `make deps` to install system prerequisites.
 
 ### Required
 
@@ -133,32 +139,35 @@ Run `./setup.sh` to install all dependencies, or `./setup.sh --check` for a dry-
 | Journals | Daily/weekly/monthly log structure |
 | Tasks | Task management with Dataview format |
 
-### Forge Modules (Rust, built by setup.sh)
+### Forge Modules (Rust, built by `make install`)
 
 | Module | Binaries | Purpose |
 |--------|----------|---------|
+| `forge-core` | `yaml`, `dispatch` | YAML CLI + hook dispatcher |
 | `forge-tlp` | `safe-read`, `blind-metadata`, `tlp-guard` | TLP file access control |
-| `forge-reflect` | `insight`, `reflect` | Session reflection enforcement |
+| `forge-reflect` | `insight`, `reflect`, `surface` | Session reflection enforcement |
 | `forge-journals` | `build-templates` | SYSTEM/USER template merging with data-driven transform rules |
+| `forge-obsidian` | `obsidian-base` | Obsidian Base file resolver |
 
 ## Build & Test
 
 ```bash
-./setup.sh                    # full bootstrap — deps, Rust plugins
-./setup.sh --check            # dry-run audit (no changes)
+make install                  # build all binaries, symlink to ~/.local/bin
+make test                     # run all Rust tests
+make check                    # dry-run audit (prerequisites, binaries, modules)
+make deps                     # install system prerequisites (brew, cargo, etc.)
+make clean                    # remove all build artifacts
 ```
 
-### Rust modules individually
+### Individual modules
 
 ```bash
-cargo build --release --manifest-path Modules/forge-tlp/Cargo.toml
-cargo build --release --manifest-path Modules/forge-reflect/Cargo.toml
-cargo build --release --manifest-path Modules/forge-journals/Cargo.toml
+cargo test --manifest-path Core/Cargo.toml                     # yaml + dispatch unit tests
 cargo test --manifest-path Modules/forge-tlp/Cargo.toml        # integration tests (safe_read, tlp_guard, blind_metadata)
 cargo test --manifest-path Modules/forge-journals/Cargo.toml   # unit + integration tests (build-templates)
 ```
 
-Rust binaries use lazy compilation: shell wrappers in module `bin/` directories source `_build.sh` which calls `cargo build --release` on first invocation if the binary is missing.
+Rust binaries use lazy compilation: shell wrappers in module `bin/` directories call `cargo build --release` on first invocation if the binary is missing.
 
 ### Adapters
 
@@ -183,18 +192,30 @@ Hooks/sync-agents.sh --clean      # remove synced agents, then regenerate
 
 Reads `claude.name`, `claude.model`, `claude.description`, `claude.tools` from agent frontmatter. Agents without `claude.name` are skipped.
 
+## Three-Layer Architecture
+
+Modules and vault content separate three concerns (following [PAI](https://github.com/danielmiessler/Personal_AI_Infrastructure)'s model):
+
+| Layer | Source | What it provides |
+|-------|--------|-----------------|
+| **Identity** | `forge-avatar` | Who the user is — goals, preferences, digital avatar |
+| **Behaviour** | All modules | How the AI should behave — steering rules (forge-steering), access control (forge-tlp), vault conventions (forge-obsidian), journal conventions (forge-journals), reflection enforcement (forge-reflect) |
+| **Knowledge** | Vault content + skills | What the AI knows — Memory/Insights/, Memory/Imperatives/, Memory/Ideas/, Patterns/, and operational skills (/Log, /DailyPlan, etc.) |
+
+Identity tells the AI who it's working with. Behaviour modules enforce rules and conventions. Knowledge is accumulated experience and operational capabilities. Don't mix them — rules go in modules, knowledge goes in the vault.
+
 ## Module Hooks
 
 Forge-core dispatches hooks to modules in `forge.yaml` order:
 
 | Module | Event | Trigger |
 |--------|-------|---------|
-| `forge-obsidian` | SessionStart | Emits Obsidian conventions (wikilinks, tags, AMBER handling) |
-| `forge-steering` | SessionStart | Loads approach + anti-pattern steering rules |
-| `forge-avatar` | SessionStart | Loads digital avatar context (identity, preferences, goals) |
-| `forge-tlp` | PreToolUse (Read\|Edit\|Write) | Blocks RED/AMBER file access |
-| `forge-journals` | PreToolUse (Skill) | Rebuilds templates before skill execution |
-| `forge-reflect` | Stop, PreCompact | Enforces imperative/insight capture |
+| `forge-obsidian` | SessionStart | Vault conventions (wikilinks, tags, vault operations) |
+| `forge-steering` | SessionStart | AI Steering Rules (Statement/Bad/Correct behavioural guardrails) |
+| `forge-avatar` | SessionStart | Identity context (preferences, goals, digital avatar) |
+| `forge-tlp` | PreToolUse (Read\|Edit\|Write) | File access control (blocks RED/AMBER reads) |
+| `forge-journals` | PreToolUse (Skill) | Journal conventions (backlog, effort logging, templates) |
+| `forge-reflect` | Stop, PreCompact | Reflection enforcement (memory capture conventions) |
 
 ## Rules
 

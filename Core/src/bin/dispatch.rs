@@ -1,0 +1,430 @@
+//! Hook dispatcher — routes Claude Code events to forge modules.
+//!
+//! Replaces Core/bin/dispatch.sh with a compiled binary.
+//! Called by hooks.json for all hook events.
+//!
+//! Usage: dispatch <EventName>
+//! Stdin:  JSON payload from Claude Code
+//! Stdout: Combined module output (context injection)
+//! Exit:   0 = allow, 2 = block (gate mode)
+
+use serde::Deserialize;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::{env, fs, io, process};
+
+// -- Config types --
+
+#[derive(Deserialize, Default)]
+struct ForgeConfig {
+    #[serde(default)]
+    user: UserRoot,
+    #[serde(default)]
+    modules: Vec<String>,
+}
+
+#[derive(Deserialize, Default)]
+struct UserRoot {
+    #[serde(default)]
+    root: String,
+}
+
+/// Module-level event config.
+///
+/// `None` = key absent (fall through to next tier).
+/// `Some(vec![])` = explicit disable (events: []).
+/// `Some(events)` = check membership.
+#[derive(Deserialize, Default)]
+struct EventConfig {
+    events: Option<Vec<String>>,
+}
+
+#[derive(Clone, Copy)]
+enum OutputMode {
+    Concatenate,
+    Gate,
+    Passive,
+}
+
+// -- Event mapping --
+
+fn event_to_hook_file(event: &str) -> Option<&'static str> {
+    match event {
+        "SessionStart" => Some("session-start.sh"),
+        "PreToolUse" => Some("pre-tool-use.sh"),
+        "PostToolUse" => Some("post-tool-use.sh"),
+        "UserPromptSubmit" => Some("user-prompt-submit.sh"),
+        "Stop" => Some("stop.sh"),
+        "SubagentStop" => Some("subagent-stop.sh"),
+        "PreCompact" => Some("pre-compact.sh"),
+        "SessionEnd" => Some("session-end.sh"),
+        "Notification" => Some("notification.sh"),
+        _ => None,
+    }
+}
+
+fn event_to_output_mode(event: &str) -> OutputMode {
+    match event {
+        "SessionStart" | "PreCompact" => OutputMode::Concatenate,
+        "PreToolUse" | "Stop" | "SubagentStop" => OutputMode::Gate,
+        _ => OutputMode::Passive,
+    }
+}
+
+// -- 3-tier event check --
+
+/// Check if a module handles the given event.
+///
+/// Tier 0: config.yaml / defaults.yaml `events:` field (authoritative if present).
+/// Tier 1: module.yaml `events:` field (fallback).
+/// Tier 2: hook file existence (last resort).
+fn module_handles_event(module_dir: &Path, hook_file: &str, event: &str) -> bool {
+    // Tier 0: config override
+    if let Some(ec) = load_event_config(module_dir, "config.yaml")
+        .or_else(|| load_event_config(module_dir, "defaults.yaml"))
+    {
+        return match ec.events {
+            Some(ref events) => events.iter().any(|e| e == event),
+            None => false, // key absent in parsed struct shouldn't happen here
+        };
+    }
+
+    // Tier 1: module.yaml
+    if let Some(ec) = load_event_config(module_dir, "module.yaml") {
+        if let Some(ref events) = ec.events {
+            return events.iter().any(|e| e == event);
+        }
+        // events key absent in module.yaml → fall through to Tier 2
+    }
+
+    // Tier 2: hook file existence
+    module_dir.join("hooks").join(hook_file).exists()
+}
+
+/// Load an `EventConfig` from a YAML file in the module directory.
+/// Returns `None` if the file doesn't exist.
+/// Returns `Some(EventConfig { events: None })` if the file exists but has no `events:` key.
+fn load_event_config(dir: &Path, filename: &str) -> Option<EventConfig> {
+    let path = dir.join(filename);
+    let content = fs::read_to_string(&path).ok()?;
+    // No events: key → this file has no opinion on events, fall through.
+    // Distinct from "events: []" which explicitly disables all events.
+    if !content.lines().any(|l| l.starts_with("events:")) {
+        return None;
+    }
+    serde_yaml::from_str(&content).ok()
+}
+
+// -- Dispatch loop --
+
+fn run_hooks(
+    handlers: &[&String],
+    hook_file: &str,
+    output_mode: OutputMode,
+    forge_root: &Path,
+    module_base: &Path,
+    user_root: &str,
+    stdin_data: &str,
+) {
+    let mut combined = String::new();
+
+    for module_name in handlers {
+        let module_dir = module_base.join(module_name);
+        let hook_script = module_dir.join("hooks").join(hook_file);
+
+        if !hook_script.exists() {
+            continue;
+        }
+
+        let Ok(mut child) = Command::new("bash")
+            .arg(&hook_script)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .env("FORGE_ROOT", forge_root)
+            .env("FORGE_MODULE_ROOT", &module_dir)
+            .env("FORGE_LIB", forge_root.join("Core/lib"))
+            .env("FORGE_USER_ROOT", user_root)
+            .spawn()
+        else {
+            continue;
+        };
+
+        // Write stdin to child, then close the pipe
+        if let Some(mut pipe) = child.stdin.take() {
+            let _ = pipe.write_all(stdin_data.as_bytes());
+        }
+
+        let Ok(output) = child.wait_with_output() else {
+            continue;
+        };
+
+        let exit_code = output.status.code().unwrap_or(1);
+        let stdout = String::from_utf8_lossy(&output.stdout);
+
+        match output_mode {
+            OutputMode::Concatenate => {
+                if !stdout.is_empty() {
+                    combined.push_str(&stdout);
+                    if !stdout.ends_with('\n') {
+                        combined.push('\n');
+                    }
+                }
+            }
+            OutputMode::Gate => {
+                if exit_code == 2 {
+                    if !stdout.is_empty() {
+                        println!("{stdout}");
+                    }
+                    process::exit(2);
+                }
+                if !stdout.is_empty() {
+                    combined.push_str(&stdout);
+                    if !stdout.ends_with('\n') {
+                        combined.push('\n');
+                    }
+                }
+            }
+            OutputMode::Passive => {}
+        }
+    }
+
+    if !combined.is_empty() {
+        print!("{combined}");
+    }
+}
+
+// -- Main --
+
+fn main() {
+    let args: Vec<String> = env::args().collect();
+    if args.len() < 2 {
+        eprintln!("Usage: dispatch <EventName>");
+        process::exit(1);
+    }
+    let event = &args[1];
+
+    let Some(hook_file) = event_to_hook_file(event) else {
+        process::exit(0)
+    };
+
+    // Resolve forge root
+    let forge_root = env::var("CLAUDE_PLUGIN_ROOT")
+        .or_else(|_| env::var("FORGE_ROOT"))
+        .unwrap_or_else(|_| {
+            let exe = env::current_exe().unwrap_or_default();
+            exe.ancestors()
+                .nth(3)
+                .unwrap_or(Path::new("."))
+                .to_string_lossy()
+                .into_owned()
+        });
+    let forge_root = PathBuf::from(&forge_root);
+    let module_base = forge_root.join("Modules");
+
+    // Parse forge.yaml
+    let forge_yaml = forge_root.join("forge.yaml");
+    let config: ForgeConfig = if forge_yaml.exists() {
+        let content = fs::read_to_string(&forge_yaml).unwrap_or_default();
+        serde_yaml::from_str(&content).unwrap_or_default()
+    } else {
+        ForgeConfig::default()
+    };
+
+    if config.modules.is_empty() {
+        process::exit(0);
+    }
+
+    // Resolve FORGE_USER_ROOT
+    let user_root = forge_core::yaml::user_root(
+        &forge_root.to_string_lossy(),
+        &config.user.root,
+    );
+
+    // Fast exit: check if any module handles this event
+    let handlers: Vec<&String> = config
+        .modules
+        .iter()
+        .filter(|m| module_handles_event(&module_base.join(m), hook_file, event))
+        .collect();
+
+    if handlers.is_empty() {
+        process::exit(0);
+    }
+
+    let output_mode = event_to_output_mode(event);
+
+    // Read stdin once
+    let mut stdin_data = String::new();
+    let _ = io::Read::read_to_string(&mut io::stdin(), &mut stdin_data);
+
+    run_hooks(
+        &handlers,
+        hook_file,
+        output_mode,
+        &forge_root,
+        &module_base,
+        &user_root,
+        &stdin_data,
+    );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn event_to_hook_file_known_events() {
+        assert_eq!(event_to_hook_file("SessionStart"), Some("session-start.sh"));
+        assert_eq!(event_to_hook_file("PreToolUse"), Some("pre-tool-use.sh"));
+        assert_eq!(event_to_hook_file("PostToolUse"), Some("post-tool-use.sh"));
+        assert_eq!(
+            event_to_hook_file("UserPromptSubmit"),
+            Some("user-prompt-submit.sh")
+        );
+        assert_eq!(event_to_hook_file("Stop"), Some("stop.sh"));
+        assert_eq!(event_to_hook_file("SubagentStop"), Some("subagent-stop.sh"));
+        assert_eq!(event_to_hook_file("PreCompact"), Some("pre-compact.sh"));
+        assert_eq!(event_to_hook_file("SessionEnd"), Some("session-end.sh"));
+        assert_eq!(event_to_hook_file("Notification"), Some("notification.sh"));
+    }
+
+    #[test]
+    fn event_to_hook_file_unknown() {
+        assert_eq!(event_to_hook_file("FakeEvent"), None);
+    }
+
+    #[test]
+    fn output_mode_concatenate() {
+        assert!(matches!(
+            event_to_output_mode("SessionStart"),
+            OutputMode::Concatenate
+        ));
+        assert!(matches!(
+            event_to_output_mode("PreCompact"),
+            OutputMode::Concatenate
+        ));
+    }
+
+    #[test]
+    fn output_mode_gate() {
+        assert!(matches!(
+            event_to_output_mode("PreToolUse"),
+            OutputMode::Gate
+        ));
+        assert!(matches!(event_to_output_mode("Stop"), OutputMode::Gate));
+        assert!(matches!(
+            event_to_output_mode("SubagentStop"),
+            OutputMode::Gate
+        ));
+    }
+
+    #[test]
+    fn output_mode_passive() {
+        assert!(matches!(
+            event_to_output_mode("PostToolUse"),
+            OutputMode::Passive
+        ));
+        assert!(matches!(
+            event_to_output_mode("SessionEnd"),
+            OutputMode::Passive
+        ));
+        assert!(matches!(
+            event_to_output_mode("Notification"),
+            OutputMode::Passive
+        ));
+    }
+
+    #[test]
+    fn module_handles_event_by_file_existence() {
+        let dir = tempfile::tempdir().unwrap();
+        let hooks_dir = dir.path().join("hooks");
+        fs::create_dir_all(&hooks_dir).unwrap();
+        fs::write(hooks_dir.join("session-start.sh"), "#!/bin/bash\n").unwrap();
+
+        assert!(module_handles_event(dir.path(), "session-start.sh", "SessionStart"));
+        assert!(!module_handles_event(dir.path(), "stop.sh", "Stop"));
+    }
+
+    #[test]
+    fn module_handles_event_config_authoritative() {
+        let dir = tempfile::tempdir().unwrap();
+        // Hook file exists...
+        let hooks_dir = dir.path().join("hooks");
+        fs::create_dir_all(&hooks_dir).unwrap();
+        fs::write(hooks_dir.join("session-start.sh"), "#!/bin/bash\n").unwrap();
+
+        // ...but config.yaml disables all events
+        fs::write(dir.path().join("config.yaml"), "events: []\n").unwrap();
+
+        // Config is authoritative — even though hook file exists, events: [] disables
+        assert!(!module_handles_event(
+            dir.path(),
+            "session-start.sh",
+            "SessionStart"
+        ));
+    }
+
+    #[test]
+    fn module_handles_event_config_selective() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(
+            dir.path().join("config.yaml"),
+            "events: [SessionStart, Stop]\n",
+        )
+        .unwrap();
+
+        assert!(module_handles_event(dir.path(), "session-start.sh", "SessionStart"));
+        assert!(module_handles_event(dir.path(), "stop.sh", "Stop"));
+        assert!(!module_handles_event(
+            dir.path(),
+            "pre-tool-use.sh",
+            "PreToolUse"
+        ));
+    }
+
+    #[test]
+    fn module_handles_event_module_yaml_fallback() {
+        let dir = tempfile::tempdir().unwrap();
+        // No config.yaml, but module.yaml with events
+        fs::write(
+            dir.path().join("module.yaml"),
+            "name: test\nevents:\n  - PreToolUse\n",
+        )
+        .unwrap();
+
+        assert!(module_handles_event(
+            dir.path(),
+            "pre-tool-use.sh",
+            "PreToolUse"
+        ));
+        assert!(!module_handles_event(
+            dir.path(),
+            "session-start.sh",
+            "SessionStart"
+        ));
+    }
+
+    #[test]
+    fn load_event_config_missing_file() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(load_event_config(dir.path(), "nonexistent.yaml").is_none());
+    }
+
+    #[test]
+    fn load_event_config_no_events_key() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("config.yaml"), "name: test\nversion: 1\n").unwrap();
+        // File exists but no events: key → None (fall through to next tier)
+        assert!(load_event_config(dir.path(), "config.yaml").is_none());
+    }
+
+    #[test]
+    fn load_event_config_empty_events() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("config.yaml"), "events: []\n").unwrap();
+        let ec = load_event_config(dir.path(), "config.yaml").unwrap();
+        assert_eq!(ec.events.unwrap().len(), 0);
+    }
+}

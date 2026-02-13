@@ -12,7 +12,7 @@ set -euo pipefail
 
 FORGE_ROOT="$(builtin cd "$(dirname "$0")/../.." && pwd)"
 source "$FORGE_ROOT/Core/lib/strip-front.sh"
-source "$FORGE_ROOT/Core/lib/parser.sh"
+YAML="$FORGE_ROOT/Core/bin/yaml"
 
 # --- Defaults ---
 PLATFORM=""
@@ -29,23 +29,11 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-# --- Read forge.local.yaml (simple key: value parser) ---
-read_config() {
-  local key="$1" file="$2"
-  awk -v k="$key" '
-    $0 ~ "^" k ":" {
-      sub("^" k ":[[:space:]]*", "")
-      gsub(/^["'"'"']|["'"'"']$/, "")  # strip quotes
-      print
-      exit
-    }
-  ' "$file"
-}
-
+# --- Read forge.local.yaml ---
 if [[ -f "$CONFIG_FILE" ]]; then
-  [[ -z "$PLATFORM" ]]      && PLATFORM=$(read_config "platform" "$CONFIG_FILE")
-  [[ -z "$CONTENT_PATH" ]]   && CONTENT_PATH=$(read_config "content_path" "$CONFIG_FILE")
-  [[ -z "$EXTERNAL_VAULT" ]] && EXTERNAL_VAULT=$(read_config "external_vault" "$CONFIG_FILE")
+  [[ -z "$PLATFORM" ]]      && PLATFORM=$("$YAML" value "$CONFIG_FILE" platform)
+  [[ -z "$CONTENT_PATH" ]]   && CONTENT_PATH=$("$YAML" value "$CONFIG_FILE" content_path)
+  [[ -z "$EXTERNAL_VAULT" ]] && EXTERNAL_VAULT=$("$YAML" value "$CONFIG_FILE" external_vault)
 fi
 
 if [[ -z "$PLATFORM" ]]; then
@@ -160,8 +148,13 @@ ENDOFFILE
   if [ -f "$FORGE_ROOT/forge.yaml" ]; then
     while IFS= read -r mod; do
       [ -n "$mod" ] && modules+=("$mod")
-    done < <(parse_yaml_list "$FORGE_ROOT/forge.yaml" "modules")
+    done < <("$YAML" list "$FORGE_ROOT/forge.yaml" modules)
   fi
+
+  # Resolve user root for steering path resolution
+  local _user_root
+  _user_root=$("$YAML" nested "$FORGE_ROOT/forge.yaml" user root)
+  local _user_root_abs="${FORGE_USER_ROOT:-${_user_root:+$FORGE_ROOT/$_user_root}}"
 
   for mod in "${modules[@]}"; do
     local mod_dir="$FORGE_ROOT/Modules/$mod"
@@ -170,15 +163,22 @@ ENDOFFILE
 
     # Steering paths with SkillName/SKILL.md structure become skill directories
     local config="$mod_dir/config.yaml"
+    [ -f "$config" ] || config="$mod_dir/defaults.yaml"
     [ -f "$config" ] || continue
     while IFS= read -r spath; do
       [ -z "$spath" ] && continue
-      local abs_spath
-      if [[ "$spath" == /* ]]; then abs_spath="$spath"; else abs_spath="$FORGE_ROOT/$spath"; fi
-      if [ -d "$abs_spath" ] && compgen -G "$abs_spath/*/SKILL.md" >/dev/null; then
-        skills+=("./$spath")
+      local abs_spath rel_spath
+      if [[ "$spath" == /* ]]; then
+        abs_spath="$spath"
+        rel_spath="$spath"
+      else
+        abs_spath="${_user_root_abs:-$FORGE_ROOT}/$spath"
+        rel_spath="${_user_root:+$_user_root/}$spath"
       fi
-    done < <(parse_yaml_list "$config" "steering")
+      if [ -d "$abs_spath" ] && compgen -G "$abs_spath/*/SKILL.md" >/dev/null; then
+        skills+=("./$rel_spath")
+      fi
+    done < <("$YAML" list "$config" steering)
   done
 
   # Write plugin.json — preserve static fields, update dynamic arrays
@@ -301,12 +301,12 @@ $BODY
 $SYSTEM
 ## Tools
 
-This agent uses Forge modules dispatched via \`Core/bin/dispatch.sh\`. Available hooks:
+This agent uses Forge modules dispatched via \`Core/bin/dispatch\`. Available hooks:
 - **SessionStart** — loads identity, preferences, goals, conventions, steering
 - **PreToolUse** — TLP file access control, journal template building
 - **Stop** / **PreCompact** — session reflection enforcement
 
-Set \`FORGE_DISPATCH\` to the path of \`Core/bin/dispatch.sh\` for hook integration.
+Set \`FORGE_DISPATCH\` to the path of \`Core/bin/dispatch\` for hook integration.
 ENDOFFILE
   echo "  wrote opencode/AGENTS.md"
 }

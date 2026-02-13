@@ -1,4 +1,6 @@
-//! Forge Core — hook dispatcher and adapter generators.
+//! Forge Core — shared utilities for forge modules.
 //!
-//! Currently shell-based (`bin/dispatch.sh`). This crate will absorb
-//! performance-critical paths as they graduate from shell to Rust.
+//! Provides YAML config loading, user-root resolution, and path helpers
+//! used by forge-journals, forge-reflect, and other modules.
+
+pub mod yaml;

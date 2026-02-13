@@ -1,10 +1,14 @@
-# Forge Core — enabled modules.
+# Forge Core configuration.
+
+user:
+  root: Vaults/Personal
+
 # Order matters: modules execute in listed order per hook event.
-# Each entry is a directory under modules/.
+# Each entry is a directory under Modules/.
 modules:
   - forge-obsidian    # SessionStart — Obsidian conventions
   - forge-steering    # SessionStart — behavioral steering rules
   - forge-avatar      # SessionStart — identity, preferences, goals
   - forge-tlp         # PreToolUse — TLP file access gate (must block before journals)
   - forge-journals    # PreToolUse — journal template builder
-  - forge-reflect     # Stop, PreCompact — session reflection enforcement
+  - forge-reflect     # SessionStart, Stop, PreCompact — surface digest + reflection enforcement

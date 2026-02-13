@@ -27,26 +27,30 @@ These are non-negotiables that guide implementation decisions:
 ## Architecture
 
 ```
-Core/                              # Framework engine (Rust lib structure)
-├── Cargo.toml                     # Rust package skeleton
-├── src/lib.rs                     # Library crate root
+Core/                              # Framework engine (Rust lib + binaries)
+├── Cargo.toml                     # Rust package — yaml + dispatch binaries
+├── src/
+│   ├── lib.rs                     # Library crate root
+│   ├── yaml.rs                    # Shared YAML utilities
+│   └── bin/
+│       ├── yaml.rs                # YAML CLI binary (replaces parser.sh)
+│       └── dispatch.rs            # Hook dispatcher binary (replaces dispatch.sh)
 ├── bin/
-│   ├── dispatch.sh                # Universal hook dispatcher
+│   ├── yaml                       # Shell wrapper with lazy build
+│   ├── dispatch                   # Shell wrapper with lazy build
 │   ├── forge-init.sh              # Platform detection + scaffolding
 │   └── forge-update.sh            # Config regeneration from content
 ├── hooks/
 │   └── hooks.json                 # Claude Code hook registration
 ├── lib/
 │   ├── strip-front.sh             # Frontmatter stripper
-│   ├── parser.sh                  # YAML config parser
-│   ├── load.sh                    # Content loader (load_context)
 │   └── ensure-built.sh            # Lazy Rust compilation helper
 ├── skills/
 │   ├── Init/SKILL.md              # /Init — scaffold + generate platform config
 │   ├── Update/SKILL.md            # /Update — regenerate configs from content
 │   ├── Skills/SKILL.md            # /Skills — list all registered skills
 │   └── Permissions/SKILL.md       # /Permissions — audit settings.local.json
-└── test.sh                        # Core library tests (52 tests)
+Makefile                           # Build, install, test (replaces setup.sh)
 
 Modules/                           # Git submodules (independently clonable)
 ├── forge-avatar/                  # Identity — digital avatar, preferences, goals (SessionStart)
@@ -98,16 +102,19 @@ Behavioural skills can be authored in an Obsidian vault for iterative editing, t
 
 ```
 Vault workspace (Obsidian-visible)     Module (GitHub-shareable)
-Orchestration/Behaviour/               Modules/forge-steering/skills/
+Orchestration/Skills/                  Modules/forge-steering/skills/
 ├── MyNewRule/SKILL.md  ──/Promote──►  ├── MyNewRule/SKILL.md
                         ◄──/Draft───   └── BehavioralSteering/SKILL.md
+
+Orchestration/Upstream/                (symlinks, Linter-excluded)
+└── MyNewRule/ ──────────────────────► Modules/forge-steering/skills/MyNewRule/
 ```
 
 - `/Draft <SkillName>` pulls a module skill into the vault for editing
 - `/Promote <SkillName>` pushes a vault skill back to its target module
 - `source_module:` frontmatter tracks provenance during drafting
 
-`forge-update.sh` auto-injects the vault workspace into `plugin.json` when it contains active drafts (subdirectories with `SKILL.md` files). The workspace path is configured in `forge-steering/config.yaml` under `steering:`.
+`forge-update.sh` auto-injects the vault workspace (`Orchestration/Skills/`) into `plugin.json` when it contains active drafts (subdirectories with `SKILL.md` files). The workspace path is configured in `forge-steering/config.yaml` under `steering:`. Promoted skills get symlinks in `Orchestration/Upstream/` (excluded from Obsidian Linter) for read-only visibility.
 
 ## Skills
 
@@ -216,13 +223,13 @@ Forge-core has two parallel content delivery channels: **hooks** for event-drive
 ```
 Claude Code event (e.g., PreToolUse)
   → Core/hooks/hooks.json                    # registered with Claude Code
-    → Core/bin/dispatch.sh PreToolUse        # universal dispatcher
+    → Core/bin/dispatch PreToolUse           # Rust dispatcher binary
       → forge.yaml                           # module execution order
         → forge-tlp/hooks/pre-tool-use.sh    # first handler: TLP gate
         → forge-journals/hooks/pre-tool-use.sh  # second handler: journal conventions
 ```
 
-All Claude Code hook events route through a single `hooks.json` to `dispatch.sh`, which reads `forge.yaml` for the list of enabled modules and their execution order. Each module's `module.yaml` declares which events it handles.
+All Claude Code hook events route through a single `hooks.json` to the `dispatch` binary, which reads `forge.yaml` for the list of enabled modules and their execution order. Each module's `module.yaml` declares which events it handles.
 
 **Output modes** (determined by event type):
 
@@ -302,20 +309,20 @@ A complete request lifecycle touching both channels:
 
 ```
 1. Session start
-   ├── Hook: dispatch.sh SessionStart
+   ├── Hook: dispatch SessionStart
    │   ├── forge-obsidian/session-start.sh → metadata index (non-Claude-Code providers)
    │   ├── forge-steering/session-start.sh → metadata index
    │   └── forge-avatar/session-start.sh   → identity context
    └── Skills: plugin.json → SKILL.md frontmatter loaded (Claude Code native)
 
 2. User asks to edit a vault file
-   ├── Hook: dispatch.sh PreToolUse
+   ├── Hook: dispatch PreToolUse
    │   └── forge-tlp/pre-tool-use.sh → TLP gate (allow/block)
    └── Skill: ObsidianConventions loads on demand
        └── DCI: skill-load.sh → injects vault steering + User.md
 
 3. Session end
-   └── Hook: dispatch.sh Stop
+   └── Hook: dispatch Stop
        └── forge-reflect/stop.sh → insight + reflect binaries
            → blocks if substantial work without memory writes
 ```
@@ -335,27 +342,26 @@ load_context "$MODULE_ROOT" "$PROJECT_ROOT" --index-only     # metadata only (fo
 
 `--index-only` emits only the transformed metadata block (between `---` delimiters), suppressing the body. Use this in SessionStart hooks so the body is lazy-loaded by the provider.
 
-### parser.sh
+### yaml (binary)
 
-YAML config reader. Pure bash + awk, no yq dependency.
+YAML config reader. Rust binary with shell wrapper for lazy build.
 
 ```bash
-source parser.sh
-parse_yaml_value  FILE KEY [DEFAULT]       # scalar value
-parse_yaml_list   FILE KEY                 # array items (one per line)
-parse_yaml_map    FILE KEY                 # key-value pairs (tab-separated)
-resolve_path      PATH MOD_ROOT PROJ_ROOT  # module-local → project fallback
+Core/bin/yaml value  FILE KEY [DEFAULT]       # scalar value
+Core/bin/yaml list   FILE KEY                 # array items (one per line)
+Core/bin/yaml map    FILE KEY                 # key-value pairs (tab-separated)
+Core/bin/yaml nested FILE PARENT CHILD [DEFAULT]  # nested value
 ```
 
-`parse_yaml_map` supports list values: `name: [name, title]` emits one row per item for first-match-wins fallback chains.
+`map` supports list values: `name: [name, title]` emits one row per item for first-match-wins fallback chains.
 
-### dispatch.sh
+### dispatch (binary)
 
-Universal hook dispatcher. Routes events to modules in `forge.yaml` order.
+Universal hook dispatcher. Rust binary with shell wrapper for lazy build. Routes events to modules in `forge.yaml` order.
 
 ```bash
-bash Core/bin/dispatch.sh SessionStart    # fire SessionStart hooks
-bash Core/bin/dispatch.sh PreToolUse      # fire PreToolUse hooks
+Core/bin/dispatch SessionStart    # fire SessionStart hooks
+Core/bin/dispatch PreToolUse      # fire PreToolUse hooks
 ```
 
 Reads enabled modules from `forge.yaml`, checks each module's event registration (config.yaml → module.yaml → file existence), captures stdin (JSON payload from Claude Code), and dispatches to each handler. Gate-mode events short-circuit on exit code 2.
@@ -363,12 +369,13 @@ Reads enabled modules from `forge.yaml`, checks each module's event registration
 ## Testing
 
 ```bash
-bash Core/test.sh    # 52 tests: parser, loader, transform, dispatch, integration
+make test    # Rust tests: Core (yaml + dispatch), forge-tlp, forge-journals, forge-reflect
 ```
 
 ## Setup
 
 ```bash
-./setup.sh           # full bootstrap (deps, Rust modules)
-./setup.sh --check   # dry-run audit
+make install    # build all binaries, symlink to ~/.local/bin
+make check      # dry-run audit (prerequisites, binaries, modules)
+make deps       # install system dependencies
 ```

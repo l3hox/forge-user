@@ -1,5 +1,8 @@
 .DS_Store
+.env
 Modules/*/target/
+Core/target/
+forge-module/
 Adapters/*
 !Adapters/.gitkeep
 Developer/*

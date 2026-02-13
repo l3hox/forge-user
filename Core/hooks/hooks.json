@@ -1,31 +1,31 @@
 {
   "hooks": {
     "SessionStart": [
-      {"hooks": [{"type": "command", "command": "bash ${CLAUDE_PLUGIN_ROOT}/Core/bin/dispatch.sh SessionStart"}]}
+      {"hooks": [{"type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/Core/bin/dispatch SessionStart"}]}
     ],
     "PreToolUse": [
-      {"matcher": "", "hooks": [{"type": "command", "command": "bash ${CLAUDE_PLUGIN_ROOT}/Core/bin/dispatch.sh PreToolUse"}]}
+      {"matcher": "", "hooks": [{"type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/Core/bin/dispatch PreToolUse"}]}
     ],
     "PostToolUse": [
-      {"matcher": "", "hooks": [{"type": "command", "command": "bash ${CLAUDE_PLUGIN_ROOT}/Core/bin/dispatch.sh PostToolUse"}]}
+      {"matcher": "", "hooks": [{"type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/Core/bin/dispatch PostToolUse"}]}
     ],
     "Stop": [
-      {"hooks": [{"type": "command", "command": "bash ${CLAUDE_PLUGIN_ROOT}/Core/bin/dispatch.sh Stop"}]}
+      {"hooks": [{"type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/Core/bin/dispatch Stop"}]}
     ],
     "PreCompact": [
-      {"hooks": [{"type": "command", "command": "bash ${CLAUDE_PLUGIN_ROOT}/Core/bin/dispatch.sh PreCompact"}]}
+      {"hooks": [{"type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/Core/bin/dispatch PreCompact"}]}
     ],
     "UserPromptSubmit": [
-      {"hooks": [{"type": "command", "command": "bash ${CLAUDE_PLUGIN_ROOT}/Core/bin/dispatch.sh UserPromptSubmit"}]}
+      {"hooks": [{"type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/Core/bin/dispatch UserPromptSubmit"}]}
     ],
     "SubagentStop": [
-      {"hooks": [{"type": "command", "command": "bash ${CLAUDE_PLUGIN_ROOT}/Core/bin/dispatch.sh SubagentStop"}]}
+      {"hooks": [{"type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/Core/bin/dispatch SubagentStop"}]}
     ],
     "SessionEnd": [
-      {"hooks": [{"type": "command", "command": "bash ${CLAUDE_PLUGIN_ROOT}/Core/bin/dispatch.sh SessionEnd"}]}
+      {"hooks": [{"type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/Core/bin/dispatch SessionEnd"}]}
     ],
     "Notification": [
-      {"hooks": [{"type": "command", "command": "bash ${CLAUDE_PLUGIN_ROOT}/Core/bin/dispatch.sh Notification"}]}
+      {"hooks": [{"type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/Core/bin/dispatch Notification"}]}
     ]
   }
 }

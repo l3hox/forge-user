@@ -39,26 +39,30 @@ If submodules are missing after clone:
 git submodule update --init --recursive
 ```
 
-#### Step 2: Run setup
+#### Step 2: Build and install
 
 ```bash
-./setup.sh
+make install
 ```
 
-This bootstraps everything: system deps, Homebrew packages, Rust toolchain, Rust plugin compilation (forge-tlp, forge-reflect, forge-journals), shared libraries, and Claude Code integration checks.
+This builds all Rust binaries (forge-core, forge-tlp, forge-reflect, forge-journals), builds templates, and symlinks binaries to `~/.local/bin`.
 
 To audit without making changes:
 ```bash
-./setup.sh --check
+make check
+```
+
+To install system dependencies (Homebrew, Rust, optional tools):
+```bash
+make deps
 ```
 
 #### Step 3: Verify
 
 ```bash
-bash verify.sh
+make check
+make test
 ```
-
-Or read `VERIFY.md` for diagnostic patterns if something fails.
 
 #### Step 4: Configure Claude Code
 
@@ -73,11 +77,12 @@ claude plugin install <repo-url>
 
 | Component | Location | Purpose |
 |-----------|----------|---------|
-| Hook dispatcher | `Core/bin/dispatch.sh` | Routes all Claude Code events to modules |
+| Hook dispatcher | `Core/bin/dispatch` | Routes all Claude Code events to modules (Rust binary) |
+| YAML CLI | `Core/bin/yaml` | YAML config reader (Rust binary, replaces parser.sh) |
 | Hook registration | `Core/hooks/hooks.json` | Registers events with Claude Code |
 | Module execution order | `forge.yaml` | Controls which modules run and in what order |
 | Plugin manifest | `.claude-plugin/plugin.json` | Claude Code auto-discovery |
-| Shared libraries | `Core/lib/` | `parser.sh`, `strip-front.sh`, `load.sh`, `ensure-built.sh` |
+| Shared libraries | `Core/lib/` | `strip-front.sh`, `ensure-built.sh` |
 | forge-obsidian | `Modules/forge-obsidian/` | Obsidian vault conventions (SessionStart) |
 | forge-steering | `Modules/forge-steering/` | Behavioral steering rules (SessionStart) |
 | forge-avatar | `Modules/forge-avatar/` | Identity, preferences, goals (SessionStart) |
@@ -97,7 +102,7 @@ The dispatcher reads `forge.yaml` for execution order, checks each module's `mod
 
 ### Rust Binaries
 
-Three modules compile Rust binaries. Shell wrappers in each module's `bin/` directory handle lazy compilation — the binary is built on first invocation if missing. `setup.sh` pre-builds them all.
+Three modules compile Rust binaries. Shell wrappers in each module's `bin/` directory handle lazy compilation — the binary is built on first invocation if missing. `make install` pre-builds them all.
 
 | Module | Binaries | Purpose |
 |--------|----------|---------|
@@ -108,8 +113,8 @@ Three modules compile Rust binaries. Shell wrappers in each module's `bin/` dire
 ### Dual-Mode Operation
 
 Each module works two ways:
-- **forge-core mode**: `FORGE_LIB` is set by the dispatcher — modules source shared `Core/lib/*.sh`
-- **Standalone mode**: No `FORGE_LIB` — modules use their local `lib/load.sh` (identical copy)
+- **forge-core mode**: Environment variables (`FORGE_ROOT`, `FORGE_MODULE_ROOT`, `FORGE_USER_ROOT`) are set by the `dispatch` binary — modules use shared infrastructure
+- **Standalone mode**: No forge-core env — modules use their local `lib/load.sh` (identical copy)
 
 This means any module can be installed independently as a Claude Code plugin without the full framework.
 
@@ -129,27 +134,26 @@ This means any module can be installed independently as a Claude Code plugin wit
 git clone --recurse-submodules <repo-url>
 cd forge
 
-# Bootstrap everything
-./setup.sh
+# Build and install
+make install
 
 # Verify
-bash verify.sh
-
-# Audit only (no changes)
-./setup.sh --check
+make check
+make test
 ```
 
 ---
 
 ## Troubleshooting
 
-**setup.sh fails on Rust build?**
+**`make install` fails on Rust build?**
 - Ensure `rustc` and `cargo` are in PATH: `source "$HOME/.cargo/env"`
-- Check Cargo.toml exists: `ls Modules/forge-tlp/Cargo.toml`
+- Run `make deps` to install prerequisites
+- Check Cargo.toml exists: `ls Core/Cargo.toml Modules/forge-tlp/Cargo.toml`
 
 **Hooks not firing?**
 - Verify `.claude-plugin/plugin.json` exists at project root
-- Check `Core/hooks/hooks.json` references `dispatch.sh`
+- Check `Core/hooks/hooks.json` references the `dispatch` binary
 - Restart Claude Code session
 
 **Submodules empty?**
@@ -160,5 +164,4 @@ bash verify.sh
 - Verify it's listed in `forge.yaml`
 - Check its `module.yaml` declares the event
 - Check its `hooks/` directory has the matching script
-
-See `VERIFY.md` for systematic diagnostic patterns.
+- Run `make check` for a full diagnostic
