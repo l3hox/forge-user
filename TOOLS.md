@@ -24,15 +24,15 @@ Hooks/calendar-today.sh                                       # today's events (
 Hooks/calendar-today.sh 2026-02-03 2026-02-07                 # date range
 ```
 
-**Calendar aliases:** proton, personal, family, cortec, belohrad, leviathan
+**Calendar aliases:** Configure via `ekctl alias set`. See `.env` for your aliases.
 
-**Reminder lists (by UUID):**
-| List | UUID |
+**Reminder lists (by UUID):** Configure in `.env`. Discover UUIDs via `ekctl list calendars`.
+| List | UUID (from .env) |
 |------|------|
-| Tasks | `15E0FC8E-B73E-4C37-A98F-9EA3C2CB1C02` |
-| Work | `5D5FD3CC-FCF7-4491-9C73-5FC4B140AF76` |
-| Shopping | `8B6D8585-53CF-406F-9201-FB5FA8F001FC` |
-| Family | `FEA741DF-9C85-4116-ABBA-34EC391F8440` |
+| Tasks | `$REMINDER_TASKS` |
+| Work | `$REMINDER_WORK` |
+| Shopping | `$REMINDER_SHOPPING` |
+| Family | `$REMINDER_FAMILY` |
 
 **When to use:**
 - Weekly planning or daily planning — query calendar, list reminders
@@ -158,7 +158,7 @@ Hooks/calendar-today.sh 2026-02-03 2026-02-07   # date range
 - Quick calendar overview (simpler than raw ekctl)
 - Daily/weekly planning sessions
 
-**Technical details:** Queries all aliased calendars (proton, personal, family, cortec, belohrad, leviathan). Strips notes, filters cancelled events. Output: clean JSON with title, calendar, start, end, location.
+**Technical details:** Queries all aliased calendars. Strips notes, filters cancelled events. Output: clean JSON with title, calendar, start, end, location.
 
 ---
 
@@ -173,7 +173,7 @@ Hooks/calendar-today.sh 2026-02-03 2026-02-07   # date range
 Hooks/discord-convert.sh Vaults/Personal/Inbox/Discord/raw/          # convert all exports
 Hooks/discord-convert.sh Vaults/Personal/Inbox/Discord/raw/Server/   # one server
 Hooks/discord-convert.sh Vaults/Personal/Inbox/Discord/raw/Server/general.json  # one file
-Hooks/discord-convert.sh --user "martin" --context 5 Inbox/Discord/raw/  # my messages + context
+Hooks/discord-convert.sh --user "$DISCORD_USERNAME" --context 5 Inbox/Discord/raw/  # my messages + context
 Hooks/discord-convert.sh --dry-run Inbox/Discord/raw/                # preview without writing
 Hooks/discord-convert.sh --force Inbox/Discord/raw/                  # overwrite existing files
 ```
@@ -227,8 +227,8 @@ Hooks/discord-export.sh export -c CHANNEL_ID --media --reuse-media   # with atta
 
 **Usage:**
 ```bash
-Hooks/idos.py "Úvaly" "Praha Masarykovo n."                    # now
-Hooks/idos.py "Úvaly" "Praha hl.n." --time 14:00              # specific time
+Hooks/idos.py "Praha" "Praha Masarykovo n."                    # now
+Hooks/idos.py "Brno" "Praha hl.n." --time 14:00               # specific time
 Hooks/idos.py "Praha" "Brno" --date 10.2.2026 --time 08:00    # specific date
 Hooks/idos.py "Praha" "Brno" --arrive                          # search by arrival time
 Hooks/idos.py "Praha" "Brno" --json                            # machine-readable output
@@ -237,7 +237,7 @@ Hooks/idos.py "Praha" "Brno" --json                            # machine-readabl
 **When to use:**
 - User asks about train/bus schedules in Czech Republic
 - Planning travel to/from appointments
-- User mentions Úvaly, Praha, Czech trains, IDOS, jízdní řády
+- User mentions Czech trains, IDOS, jízdní řády, or specific Czech cities
 
 **Technical details:**
 - Scrapes idos.cz (no API key needed)
@@ -479,7 +479,7 @@ m365 logout                                                # clear session
 ```
 
 **When to use:**
-- Email triage on Bělohrad inbox (`martin.zeman@belohrad.cz`)
+- Email triage (see `$M365_EMAIL` in `.env`)
 - Reading Teams chat messages, meeting threads, channel discussions
 - SharePoint — documents, sites, lists, access requests
 - OneDrive file access
@@ -488,8 +488,8 @@ m365 logout                                                # clear session
 
 **Technical details:**
 - v11.4.0 — 21 Outlook, 372 SharePoint, 71 Teams, 31 Planner, 10 Todo, 8 OneDrive commands
-- Auth: device code flow via custom Azure Entra app (`c54f7a65-b3a5-461e-a2b8-264edc2f3929`)
-- Tenant: Bělohrad (`50a1400f-eb66-4c2e-8c1f-3bf8f62ab461`)
+- Auth: device code flow via custom Azure Entra app (`$M365_APP_ID` from `.env`)
+- Tenant: `$M365_TENANT_ID` from `.env`
 - Permissions: Mail.Read/Write, Sites.Read/Write.All, User.Read, Chat.Read, ChannelMessage.Read.All, Team.ReadBasic.All, Channel.ReadBasic.All
 - Token refreshes automatically; re-login needed only after permission changes
 - "Allow public client flows" must be enabled on the Entra app (no client secret)

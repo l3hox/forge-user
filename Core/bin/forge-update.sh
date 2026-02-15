@@ -198,7 +198,7 @@ else:
     pj = {
         "name": "forge-core",
         "description": "Forge Framework — module dispatcher for AI coding tools.",
-        "author": {"name": "N4M3Z"},
+        "author": {"name": "Martin Zeman"},
         "hooks": "./Core/hooks/hooks.json"
     }
 

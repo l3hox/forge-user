@@ -1,0 +1,12 @@
+name: forge-proton
+version: 0.1.0
+description: Proton suite integration — Proton Mail via himalaya IMAP, Proton Calendar, Proton Drive (placeholder).
+events: []
+
+provides:
+  email: false
+  calendar: false
+  files: false
+
+tools:
+  himalaya: "brew install himalaya"

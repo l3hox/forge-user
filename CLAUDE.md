@@ -22,12 +22,13 @@ This environment has shell aliases that add interactive flags (`-i`) to common c
 ```
 CLAUDE.md                              # This file — routing + rules
 Makefile                               # Build, install, test, check
-forge.yaml                             # Module execution order
+forge.yaml                             # Module order + user.root + shared config
 Core/                                  # Framework internals (Rust crate)
   Cargo.toml                           # Rust package — yaml + dispatch binaries
   src/
     lib.rs                             # Library crate root
-    yaml.rs                            # Shared YAML utils (load_config, user_root)
+    yaml.rs                            # YAML loading, user_root resolution, find_forge_root
+    project.rs                         # ProjectConfig — shared config from forge.yaml
     bin/yaml.rs                        # YAML CLI binary (replaces parser.sh)
     bin/dispatch.rs                    # Hook dispatcher binary (replaces dispatch.sh)
   bin/
@@ -59,11 +60,21 @@ Vaults/Personal/                       # Main Obsidian vault (OPERA + CODE) — 
 Vaults/Leviathan/                      # Campaign/gaming vault
 Developer/                             # Reference implementations & external projects — gitignored contents
 
+Vaults/Personal/Resources/
+  Avatar/                              # Digital avatar — identity + self-knowledge (loaded at session start)
+    Identity.md                        # Who the user is
+    Preferences.md                     # Communication and code style guidelines
+    Goals/                             # Mission (M1–M2) and active objectives (G1–G5)
+    Faultlines/                        # Civilization-level tensions (FL1–FL4)
+    Beliefs/                           # Core convictions and values (B1–B12)
+    Strategies/                        # Approaches to problem-solving (S1–S6)
+    Models/                            # Mental frameworks for decisions (MD1–MD7)
+    Narratives/                        # Elevator pitch (N1, draft)
+    Challenges/                        # Personal obstacles (C1–C9)
+    Frames/                            # Decision lenses (F1–F5)
+
 Vaults/Personal/Orchestration/         # Ecosystem control plane (source of truth)
   Orchestration.md                     # Map of Content — links to everything below
-  Identity.md                          # Who the user is (loaded at session start)
-  Preferences.md                       # Communication and code style guidelines
-  Goals.md                             # Current objectives
   Agents/                              # Specialist personas
   Patterns/                            # Prompt templates with {input} (4 workflow patterns)
   Templates/                           # Scaffolds for Patterns, Agents, Imperatives, Insights, Ideas
@@ -115,19 +126,13 @@ Run `make install` to build all binaries and symlink to `~/.local/bin`, or `make
 
 | Package | Install | Purpose |
 |---------|---------|---------|
-| `python3` | `brew install python3` | URL encoding (obsidian-uri.sh), JSON processing (calendar) |
-| `rust` | `curl https://sh.rustup.rs -sSf \| sh` | Build Forge modules (forge-tlp, forge-journals, forge-reflect) |
-| `git` | `brew install git` | Version control |
-| `curl` | system / `brew install curl` | HTTP requests (upstream checks) |
-| `gh` | `brew install gh` | GitHub CLI |
-| `yt-dlp` | `brew install yt-dlp` | YouTube metadata and subtitles |
+| `python3` | `xcode-select --install` | URL encoding (obsidian-uri.sh), JSON processing |
+| `rust` | `curl https://sh.rustup.rs -sSf \| sh` | Build Forge modules (forge-tlp, forge-journals, forge-reflect, forge-obsidian) |
+| `git` | `xcode-select --install` | Version control + submodules |
+| `curl` | system | HTTP requests (upstream checks) |
+| `gh` | [cli.github.com](https://cli.github.com/) | GitHub CLI — PRs, issues, API |
 
-### Optional
-
-| Package | Install | Purpose |
-|---------|---------|---------|
-| `ekctl` | custom build | Apple Calendar via EventKit (macOS only) |
-| `jq` | `brew install jq` | JSON processing |
+**macOS**: See `Modules/forge-apple/INSTALL.md` for Homebrew and `brew install` commands (gh, python3, jq, yt-dlp). Module-specific dependencies (ekctl, himalaya, m365) are listed in each module's `INSTALL.md`.
 
 ### Obsidian Plugins (manual install)
 
@@ -155,16 +160,17 @@ Run `make install` to build all binaries and symlink to `~/.local/bin`, or `make
 make install                  # build all binaries, symlink to ~/.local/bin
 make test                     # run all Rust tests
 make check                    # dry-run audit (prerequisites, binaries, modules)
-make deps                     # install system prerequisites (brew, cargo, etc.)
+make deps                     # install system prerequisites (cargo, gh)
 make clean                    # remove all build artifacts
 ```
 
 ### Individual modules
 
 ```bash
-cargo test --manifest-path Core/Cargo.toml                     # yaml + dispatch unit tests
+cargo test --manifest-path Core/Cargo.toml                     # yaml, dispatch, project unit tests
 cargo test --manifest-path Modules/forge-tlp/Cargo.toml        # integration tests (safe_read, tlp_guard, blind_metadata)
 cargo test --manifest-path Modules/forge-journals/Cargo.toml   # unit + integration tests (build-templates)
+cargo test --manifest-path Modules/forge-reflect/Cargo.toml    # config, surface, transcript, prompt tests
 ```
 
 Rust binaries use lazy compilation: shell wrappers in module `bin/` directories call `cargo build --release` on first invocation if the binary is missing.
@@ -180,7 +186,7 @@ Adapters/build.sh                              # deprecated wrapper → forge-up
 Adapters/check-upstream.sh                     # check forked patterns/agents against upstream repos
 ```
 
-Source of truth: `Orchestration/Identity.md`, `Preferences.md`, `Goals.md`, `Agents/*.md`. Never edit adapter output directly. Platform configs in `Adapters/` are generated by `forge-update.sh`.
+Source of truth: `Resources/Avatar/` (Identity, Preferences, Goals, Faultlines, Beliefs, Strategies, Models, Frames), `Orchestration/Agents/*.md`. Never edit adapter output directly. Platform configs in `Adapters/` are generated by `forge-update.sh`.
 
 ### Agent sync
 
@@ -198,13 +204,57 @@ Modules and vault content separate three concerns (following [PAI](https://githu
 
 | Layer | Source | What it provides |
 |-------|--------|-----------------|
-| **Identity** | `forge-avatar` | Who the user is — goals, preferences, digital avatar |
+| **Identity** | `forge-avatar` | Who the user is — goals, preferences, digital avatar, self-knowledge (beliefs, strategies, models, faultlines, frames) |
 | **Behaviour** | All modules | How the AI should behave — steering rules (forge-steering), access control (forge-tlp), vault conventions (forge-obsidian), journal conventions (forge-journals), reflection enforcement (forge-reflect) |
 | **Knowledge** | Vault content + skills | What the AI knows — Memory/Insights/, Memory/Imperatives/, Memory/Ideas/, Patterns/, and operational skills (/Log, /DailyPlan, etc.) |
 
 Identity tells the AI who it's working with. Behaviour modules enforce rules and conventions. Knowledge is accumulated experience and operational capabilities. Don't mix them — rules go in modules, knowledge goes in the vault.
 
 ## Module Hooks
+
+`Core/hooks/hooks.json` is the **single entry point** — Claude Code routes all events to the `dispatch` binary, which reads `forge.yaml` and runs each module's hook scripts in order. Module-level `hooks.json` files exist for standalone plugin use (when a module is installed independently, not via forge-core).
+
+### Dispatch flow
+
+```
+Claude Code Event
+       │
+       ▼
+  hooks.json ──► dispatch <EventName>
+       │
+       ├── Resolve forge root (CLAUDE_PLUGIN_ROOT → FORGE_ROOT → exe ancestor)
+       ├── Parse forge.yaml (user.root → FORGE_USER_ROOT, modules → execution order)
+       ├── Filter modules (3-tier event check, see below)
+       │
+       ▼  For each matching module:
+  ┌────────────────────────────────────────┐
+  │  bash hooks/<event>.sh                 │
+  │                                        │
+  │  Env: FORGE_ROOT        (project dir)  │
+  │       FORGE_MODULE_ROOT (module dir)   │
+  │       FORGE_LIB         (Core/lib/)    │
+  │       FORGE_USER_ROOT   (vault root)   │
+  │                                        │
+  │  Stdin: JSON payload from Claude Code  │
+  └────────────────────────────────────────┘
+       │
+       ▼  Output mode:
+  Concatenate — all stdout combined (SessionStart, PreCompact)
+  Gate        — first exit(2) blocks, chain stops (PreToolUse, Stop, SubagentStop)
+  Passive     — output discarded (PostToolUse, SessionEnd, Notification)
+```
+
+### 3-tier event check
+
+Determines which modules handle a given event. Higher tiers are authoritative — if present, lower tiers are skipped.
+
+| Tier | Source | Behaviour |
+|------|--------|-----------|
+| 0 | `config.yaml` or `defaults.yaml` `events:` | Authoritative if present. `events: []` disables all hooks. |
+| 1 | `module.yaml` `events:` | Fallback. Declares module's default event set. |
+| 2 | `hooks/<event>.sh` file existence | Last resort. |
+
+### Hook dispatch table
 
 Forge-core dispatches hooks to modules in `forge.yaml` order:
 
@@ -215,11 +265,50 @@ Forge-core dispatches hooks to modules in `forge.yaml` order:
 | `forge-avatar` | SessionStart | Identity context (preferences, goals, digital avatar) |
 | `forge-tlp` | PreToolUse (Read\|Edit\|Write) | File access control (blocks RED/AMBER reads) |
 | `forge-journals` | PreToolUse (Skill) | Journal conventions (backlog, effort logging, templates) |
-| `forge-reflect` | Stop, PreCompact | Reflection enforcement (memory capture conventions) |
+| `forge-reflect` | SessionStart, Stop, PreCompact | Surface digest (daily briefing data + Hook.md instruction), reflection enforcement |
+
+### Hook.md Convention
+
+A skill can include a `Hook.md` file alongside its `SKILL.md`. This provides an AI instruction that the hook script appends to the binary's output. Keeps prompts as editable markdown, separate from compiled code and YAML config.
+
+## Shared Configuration
+
+`forge.yaml`'s `shared:` section is the single source of truth for vault topology paths used by multiple modules (journal location, backlog, memory directories, safe-read command). Without it, each module would hardcode the same paths independently.
+
+```yaml
+# forge.yaml
+shared:
+  commands:
+    safe_read: Modules/forge-tlp/bin/safe-read
+  journal:
+    daily: Resources/Journals/Daily/YYYY/MM/YYYY-MM-DD.md
+  backlog: Orchestration/Backlog.md
+  memory:
+    imperatives: Orchestration/Memory/Imperatives
+    insights: Orchestration/Memory/Insights
+    ideas: Orchestration/Memory/Ideas
+```
+
+### Config precedence (highest wins)
+
+```
+1. Module config.yaml      gitignored user override — value ≠ compiled default, never overwritten
+2. forge.yaml shared:      project-level source of truth — applied via apply_shared()
+3. Module defaults.yaml    module-shipped defaults — identical to compiled defaults for shared fields
+4. Compiled Default impl   last resort — no files needed
+```
+
+Modules call `forge_core::project::ProjectConfig::load()` in their `Config::load()`, then `apply_shared()` overlays forge.yaml values onto fields still at compiled defaults. A `config.yaml` override changes the value away from default, so `apply_shared()` skips it.
+
+### Config discovery
+
+`find_forge_root()` locates forge.yaml: `FORGE_ROOT` env → `CLAUDE_PROJECT_ROOT` env → cwd. This means Rust binaries work via dispatch (env set), as Claude Code plugins (`CLAUDE_PROJECT_ROOT` automatic), or standalone CLI (cwd). User root resolves via: `FORGE_USER_ROOT` env → `forge.yaml user.root` → cwd fallback.
+
+When modifying module config structs, ensure shared fields appear in both the compiled `Default` impl and `defaults.yaml` (for standalone use), and are wired through `apply_shared()`.
 
 ## Rules
 
-1. Read `Preferences.md` before your first substantive response
+1. Read `Avatar/Preferences.md` before your first substantive response
 2. Read `Vault.md` (vault root) before organizing, moving, or creating vault files
 3. Check TLP before accessing any vault file
 4. Create individual files in `Memory/Imperatives/`, `Memory/Insights/`, and `Memory/Ideas/` (see schemas below). A Stop hook enforces Imperatives and Insights for substantial sessions.
@@ -319,7 +408,7 @@ Memory files (imperatives, insights, ideas) link back to their originating daily
 Proactive — log during sessions, don't wait to be asked. Spawn the `daily-logger` subagent for background logging, or log inline if simpler. See `Modules/forge-journals/CONVENTIONS.md` for canonical effort tag definitions, entry format, and wikilink conventions.
 
 1. **Effort logging**: When doing substantial work, append a **one-liner** effort entry to today's daily log. Detailed session notes go into the project file instead (see Project Work Logs below).
-2. **Highlight detection**: Read `Goals.md` via `safe-read`. Log `#log/highlight` for work advancing active goals.
+2. **Highlight detection**: Read `Avatar/Goals.md` via `safe-read`. Log `#log/highlight` for work advancing active goals.
 3. **Daily log path**: `Vaults/Personal/Resources/Journals/Daily/YYYY/MM/YYYY-MM-DD.md`
 4. **Append-only**: Insert new entries before `![[Daily.base]]`. Never overwrite existing entries.
 5. **Memory files link back**: When creating an imperative, insight, or idea, the memory file links to the originating daily note in its body text. Do NOT add memory file wikilinks to the daily log.
@@ -360,7 +449,7 @@ Corresponding project work log entry in `Projects/Forge Framework/Forge Framewor
 
 ## Calendar
 
-`Hooks/calendar-today.sh` queries Apple Calendar via `ekctl` (EventKit). Proton Calendar syncs to iCloud.
+`Hooks/calendar-today.sh` queries Apple Calendar via `ekctl` (EventKit).
 
 ```bash
 Hooks/calendar-today.sh                    # today's events
@@ -370,22 +459,13 @@ Hooks/calendar-today.sh 2026-02-03 2026-02-07  # date range
 
 Output: clean JSON (title, calendar, start, end, location). Notes stripped, cancelled events filtered.
 
+### Calendar Aliases
+
+The `calendar` field in output contains an **ekctl alias name**. Configure your aliases via `ekctl alias set <name> <calendar-uuid>`. Common examples: `work`, `personal`, `family`, `gaming`.
+
 ### Location-Based Planning
 
-When events have a `location` field, calculate travel time from home base (see `Modules/forge-journals/CONVENTIONS.md`). Use `Hooks/idos.py` for Czech public transport queries. Add transport legs to daily plans with 🚂 prefix and arrival times.
-
-The `calendar` field contains the **ekctl alias name**, which maps to the source:
-
-| Alias | Source | Description |
-|-------|--------|-------------|
-| `proton` | iCloud | Proton AG work calendar |
-| `personal` | iCloud | Personal events |
-| `family` | iCloud | Family shared calendar |
-| `cortec` | Cortec | Cortec company calendar |
-| `belohrad` | Belohrad.cz | Lázně Bělohrad business |
-| `leviathan` | iCloud | Gaming/campaign calendar |
-
-Templates calendar is excluded (placeholder events only).
+When events have a `location` field, calculate travel time from home base (see `Modules/forge-journals/CONVENTIONS.md`). Add transport legs to daily plans with arrival times.
 
 ## Known Issues
 

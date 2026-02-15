@@ -3,4 +3,5 @@
 //! Provides YAML config loading, user-root resolution, and path helpers
 //! used by forge-journals, forge-reflect, and other modules.
 
+pub mod project;
 pub mod yaml;

@@ -14,24 +14,26 @@ You are helping your principal install **Forge** — a modular plugin framework 
 
 ### Prerequisites
 
-| Dependency | Check | Install |
-|-----------|-------|---------|
-| bash 4+ | `bash --version` | Pre-installed on macOS (via Homebrew if needed) |
-| python3 | `python3 --version` | `brew install python3` or `xcode-select --install` |
-| git | `git --version` | `brew install git` |
-| curl | `curl --version` | Pre-installed on macOS |
-| Rust toolchain | `rustc --version` | `curl https://sh.rustup.rs -sSf \| sh` |
-| Homebrew | `brew --version` | `/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"` |
+| Dependency     | Check               | Install                                                                                           |
+| -------------- | ------------------- | ------------------------------------------------------------------------------------------------- |
+| bash 4+        | `bash --version`    | Pre-installed on macOS                                                                            |
+| python3        | `python3 --version` | `xcode-select --install` or system package manager                                                |
+| git            | `git --version`     | `xcode-select --install` or system package manager                                                |
+| curl           | `curl --version`    | Pre-installed on macOS                                                                            |
+| Rust toolchain | `rustc --version`   | `curl https://sh.rustup.rs -sSf \| sh`                                                            |
+| gh             | `gh --version`      | [cli.github.com](https://cli.github.com/)                                                        |
 
-Optional: `jq` (JSON processing), `gh` (GitHub CLI), `yt-dlp` (YouTube metadata), `ekctl` (Apple Calendar).
+**macOS users**: `make deps` will detect macOS and point you to `Modules/forge-apple/INSTALL.md` for Homebrew and macOS-specific dependencies (gh, python3, jq, yt-dlp via `brew install`).
+
+Module-specific dependencies (ekctl, himalaya, m365) are listed in each module's `INSTALL.md`.
 
 ### Installation Flow
 
 #### Step 1: Clone the repository
 
 ```bash
-git clone --recurse-submodules <repo-url> ~/.forge
-cd ~/.forge
+git clone --recurse-submodules https://github.com/N4M3Z/forge-core.git
+cd forge-core
 ```
 
 If submodules are missing after clone:
@@ -45,14 +47,14 @@ git submodule update --init --recursive
 make install
 ```
 
-This builds all Rust binaries (forge-core, forge-tlp, forge-reflect, forge-journals), builds templates, and symlinks binaries to `~/.local/bin`.
+This builds all Rust binaries (forge-core, forge-tlp, forge-reflect, forge-journals, forge-obsidian), builds templates, and symlinks binaries to `~/.local/bin`.
 
 To audit without making changes:
 ```bash
 make check
 ```
 
-To install system dependencies (Homebrew, Rust, optional tools):
+To install system dependencies (Rust, gh):
 ```bash
 make deps
 ```
@@ -64,13 +66,15 @@ make check
 make test
 ```
 
+See [VERIFY.md](VERIFY.md) for the full post-installation checklist.
+
 #### Step 4: Configure Claude Code
 
 Forge auto-discovers via `.claude-plugin/plugin.json` at the project root. When Claude Code opens a session in this directory, hooks fire automatically.
 
 For use as a standalone plugin from another project:
 ```bash
-claude plugin install <repo-url>
+claude plugin install https://github.com/N4M3Z/forge-core.git
 ```
 
 ### What Gets Installed
@@ -78,7 +82,7 @@ claude plugin install <repo-url>
 | Component | Location | Purpose |
 |-----------|----------|---------|
 | Hook dispatcher | `Core/bin/dispatch` | Routes all Claude Code events to modules (Rust binary) |
-| YAML CLI | `Core/bin/yaml` | YAML config reader (Rust binary, replaces parser.sh) |
+| YAML CLI | `Core/bin/yaml` | YAML config reader (Rust binary) |
 | Hook registration | `Core/hooks/hooks.json` | Registers events with Claude Code |
 | Module execution order | `forge.yaml` | Controls which modules run and in what order |
 | Plugin manifest | `.claude-plugin/plugin.json` | Claude Code auto-discovery |
@@ -95,20 +99,20 @@ claude plugin install <repo-url>
 Modules are git submodules under `Modules/`. Each has:
 - `module.yaml` — metadata (name, version, events it handles)
 - `hooks/` — event handler scripts
-- `defaults.yaml` — shipped config; user creates `config.yaml` to override
-- `lib/load.sh` — standalone content loader (identical copy of `Core/lib/load.sh`)
+- `INSTALL.md` / `VERIFY.md` — module-specific installation and verification
 
-The dispatcher reads `forge.yaml` for execution order, checks each module's `module.yaml` for event subscriptions, and runs matching hook scripts.
+Most modules also ship `defaults.yaml` (config defaults) and `lib/load.sh` (standalone content loader). The dispatcher reads `forge.yaml` for execution order, checks each module's `module.yaml` for event subscriptions, and runs matching hook scripts.
 
 ### Rust Binaries
 
-Three modules compile Rust binaries. Shell wrappers in each module's `bin/` directory handle lazy compilation — the binary is built on first invocation if missing. `make install` pre-builds them all.
+Four modules compile Rust binaries. Shell wrappers in each module's `bin/` directory handle lazy compilation — the binary is built on first invocation if missing. `make install` pre-builds them all.
 
 | Module | Binaries | Purpose |
 |--------|----------|---------|
 | forge-tlp | `safe-read`, `blind-metadata`, `tlp-guard` | TLP file access control |
-| forge-reflect | `insight`, `reflect` | Session reflection |
+| forge-reflect | `insight`, `reflect`, `surface` | Session reflection + digest |
 | forge-journals | `build-templates` | Journal template merging |
+| forge-obsidian | `obsidian-base` | Obsidian Base file resolver |
 
 ### Dual-Mode Operation
 
@@ -124,6 +128,7 @@ This means any module can be installed independently as a Claude Code plugin wit
 2. **Check hook output** — SessionStart should emit context from forge-obsidian, forge-steering, forge-avatar
 3. **Test TLP** — Try reading a file in a TLP-governed vault; forge-tlp should gate access
 4. **Configure modules** — Create `config.yaml` in any module to override `defaults.yaml`
+5. **Module-specific setup** — See each module's `INSTALL.md` for dependencies and configuration
 
 ---
 
@@ -131,8 +136,8 @@ This means any module can be installed independently as a Claude Code plugin wit
 
 ```bash
 # Clone with submodules
-git clone --recurse-submodules <repo-url>
-cd forge
+git clone --recurse-submodules https://github.com/N4M3Z/forge-core.git
+cd forge-core
 
 # Build and install
 make install

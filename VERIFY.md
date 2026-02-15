@@ -1,0 +1,81 @@
+# Forge — Verification
+
+> **For AI agents**: Complete this checklist after installation. Every section must pass before declaring Forge operational.
+
+## Quick check
+
+```bash
+make check    # prerequisites, binaries, modules
+make test     # all Rust test suites
+```
+
+## Prerequisites
+
+```bash
+cargo --version      # Rust toolchain
+python3 --version    # URL encoding, JSON processing
+git --version        # Version control + submodules
+```
+
+## Submodules initialized
+
+```bash
+ls Modules/forge-tlp/Cargo.toml       # must exist
+ls Modules/forge-reflect/Cargo.toml   # must exist
+ls Modules/forge-journals/Cargo.toml  # must exist
+ls Modules/forge-obsidian/Cargo.toml  # must exist
+```
+
+If any are missing: `git submodule update --init --recursive`
+
+## Binaries installed
+
+```bash
+command -v yaml             # Core — YAML CLI
+command -v dispatch         # Core — hook dispatcher
+command -v safe-read        # forge-tlp — AMBER file reader
+command -v blind-metadata   # forge-tlp — frontmatter ops
+command -v tlp-guard        # forge-tlp — PreToolUse gate
+command -v reflect          # forge-reflect — session reflection
+command -v insight          # forge-reflect — insight checker
+command -v surface          # forge-reflect — SessionStart digest
+command -v build-templates  # forge-journals — template merging
+command -v obsidian-base    # forge-obsidian — Base file resolver
+```
+
+If any are missing: `make install`
+
+## Hook dispatch
+
+```bash
+# Dispatcher resolves forge root and finds modules
+echo '{}' | Core/bin/dispatch SessionStart
+# Should emit context from forge-obsidian, forge-steering, forge-avatar
+```
+
+## Plugin discovery
+
+```bash
+test -f .claude-plugin/plugin.json && echo "plugin.json present"
+# Verify skills are listed:
+python3 -c "import json; d=json.load(open('.claude-plugin/plugin.json')); print('\n'.join(d.get('skills',[])))"
+```
+
+## Module tests
+
+```bash
+cargo test --manifest-path Core/Cargo.toml                    # yaml, dispatch, project
+cargo test --manifest-path Modules/forge-tlp/Cargo.toml       # safe-read, tlp-guard, blind-metadata
+cargo test --manifest-path Modules/forge-journals/Cargo.toml  # build-templates
+cargo test --manifest-path Modules/forge-reflect/Cargo.toml   # config, surface, transcript, prompt
+cargo test --manifest-path Modules/forge-obsidian/Cargo.toml  # base, eval, note, vault
+```
+
+## Expected results
+
+- All prerequisites present (cargo, python3, git)
+- All 6 submodules initialized with Cargo.toml or module.yaml
+- All 10 binaries in PATH via `~/.local/bin`
+- Hook dispatch emits SessionStart context
+- `plugin.json` lists skill directories for all active modules
+- All Rust test suites pass (200+ tests across 5 modules)

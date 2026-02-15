@@ -11,7 +11,20 @@ REFLECT_SRC   := $(shell find $(MODULES)/forge-reflect/src -name '*.rs')
 JOURNALS_SRC  := $(shell find $(MODULES)/forge-journals/src -name '*.rs')
 OBSIDIAN_SRC  := $(shell find $(MODULES)/forge-obsidian/src -name '*.rs')
 
-.PHONY: all build install test check clean deps templates
+.PHONY: all build install test check clean deps templates check-submodules
+
+# --- Submodule check ---
+# Detect empty module directories from a non-recursive git clone.
+
+define check_submodules
+	@if [ ! -f "$(MODULES)/forge-tlp/Cargo.toml" ]; then \
+	  echo ""; \
+	  echo "ERROR: Git submodules are not initialized."; \
+	  echo "Run: git submodule update --init --recursive"; \
+	  echo ""; \
+	  exit 1; \
+	fi
+endef
 
 all: build
 
@@ -20,10 +33,14 @@ all: build
 $(CORE)/target/release/yaml $(CORE)/target/release/dispatch: $(CORE)/Cargo.toml $(CORE_SRC)
 	cargo build --release --manifest-path $(CORE)/Cargo.toml
 
-$(MODULES)/forge-tlp/target/release/safe-read: $(MODULES)/forge-tlp/Cargo.toml $(TLP_SRC)
+$(MODULES)/forge-tlp/target/release/safe-read \
+$(MODULES)/forge-tlp/target/release/blind-metadata \
+$(MODULES)/forge-tlp/target/release/tlp-guard: $(MODULES)/forge-tlp/Cargo.toml $(TLP_SRC)
 	cargo build --release --manifest-path $(MODULES)/forge-tlp/Cargo.toml
 
-$(MODULES)/forge-reflect/target/release/reflect: $(MODULES)/forge-reflect/Cargo.toml $(REFLECT_SRC)
+$(MODULES)/forge-reflect/target/release/reflect \
+$(MODULES)/forge-reflect/target/release/insight \
+$(MODULES)/forge-reflect/target/release/surface: $(MODULES)/forge-reflect/Cargo.toml $(REFLECT_SRC)
 	cargo build --release --manifest-path $(MODULES)/forge-reflect/Cargo.toml
 
 $(MODULES)/forge-journals/target/release/build-templates: $(MODULES)/forge-journals/Cargo.toml $(JOURNALS_SRC)
@@ -32,12 +49,19 @@ $(MODULES)/forge-journals/target/release/build-templates: $(MODULES)/forge-journ
 $(MODULES)/forge-obsidian/target/release/obsidian-base: $(MODULES)/forge-obsidian/Cargo.toml $(OBSIDIAN_SRC)
 	cargo build --release --manifest-path $(MODULES)/forge-obsidian/Cargo.toml
 
-build: $(CORE)/target/release/yaml \
+build: check-submodules $(CORE)/target/release/yaml \
        $(CORE)/target/release/dispatch \
        $(MODULES)/forge-tlp/target/release/safe-read \
+       $(MODULES)/forge-tlp/target/release/blind-metadata \
+       $(MODULES)/forge-tlp/target/release/tlp-guard \
        $(MODULES)/forge-reflect/target/release/reflect \
+       $(MODULES)/forge-reflect/target/release/insight \
+       $(MODULES)/forge-reflect/target/release/surface \
        $(MODULES)/forge-journals/target/release/build-templates \
        $(MODULES)/forge-obsidian/target/release/obsidian-base
+
+check-submodules:
+	$(check_submodules)
 
 # --- Templates (post-build) ---
 
@@ -69,6 +93,7 @@ test:
 	cargo test --manifest-path $(MODULES)/forge-tlp/Cargo.toml
 	cargo test --manifest-path $(MODULES)/forge-journals/Cargo.toml
 	cargo test --manifest-path $(MODULES)/forge-reflect/Cargo.toml
+	cargo test --manifest-path $(MODULES)/forge-obsidian/Cargo.toml
 
 # --- Check (dry-run audit) ---
 
@@ -77,9 +102,7 @@ check:
 	@command -v cargo >/dev/null && echo "  ok cargo" || echo "  MISSING cargo"
 	@command -v python3 >/dev/null && echo "  ok python3" || echo "  MISSING python3"
 	@command -v git >/dev/null && echo "  ok git" || echo "  MISSING git"
-	@command -v yt-dlp >/dev/null && echo "  ok yt-dlp" || echo "  -- yt-dlp (optional)"
-	@command -v gh >/dev/null && echo "  ok gh" || echo "  -- gh (optional)"
-	@command -v ekctl >/dev/null && echo "  ok ekctl" || echo "  -- ekctl (optional)"
+	@command -v gh >/dev/null && echo "  ok gh" || echo "  MISSING gh (brew install gh)"
 	@echo "=== Binaries ==="
 	@for b in yaml dispatch safe-read blind-metadata tlp-guard reflect insight surface build-templates obsidian-base; do \
 	  command -v $$b >/dev/null && echo "  ok $$b" || echo "  MISSING $$b (run make install)"; \
@@ -92,9 +115,19 @@ check:
 # --- Dependencies ---
 
 deps:
-	@command -v brew >/dev/null || /bin/bash -c "$$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 	@command -v cargo >/dev/null || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
-	brew install yt-dlp gh 2>/dev/null || true
+	@command -v gh >/dev/null || { echo "  MISSING gh — install from https://cli.github.com/"; exit 1; }
+	@if [ "$$(uname)" = "Darwin" ] && [ -f "$(MODULES)/forge-apple/module.yaml" ]; then \
+	  if ! command -v brew >/dev/null; then \
+	    echo ""; \
+	    echo "  macOS detected with forge-apple submodule."; \
+	    echo "  Homebrew recommended: https://brew.sh/"; \
+	    echo "  See Modules/forge-apple/INSTALL.md for macOS dependencies."; \
+	    echo ""; \
+	  else \
+	    echo "  ok brew (macOS deps available — see Modules/forge-apple/INSTALL.md)"; \
+	  fi; \
+	fi
 
 # --- Clean ---
 

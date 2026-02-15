@@ -195,15 +195,44 @@ fn run_hooks(
     }
 }
 
+// -- Prompt collection --
+
+/// Collect Hook.md files from modules that handle the given event.
+/// Each module's `skills/*/Hook.md` files are concatenated.
+fn collect_hook_prompts(handlers: &[&String], module_base: &Path) -> String {
+    let mut combined = String::new();
+    for module_name in handlers {
+        let skills_dir = module_base.join(module_name).join("skills");
+        let Ok(entries) = fs::read_dir(&skills_dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let hook_md = entry.path().join("Hook.md");
+            if hook_md.exists() {
+                if let Ok(content) = fs::read_to_string(&hook_md) {
+                    if !content.is_empty() {
+                        combined.push_str(&content);
+                        if !content.ends_with('\n') {
+                            combined.push('\n');
+                        }
+                    }
+                }
+            }
+        }
+    }
+    combined
+}
+
 // -- Main --
 
 fn main() {
     let args: Vec<String> = env::args().collect();
     if args.len() < 2 {
-        eprintln!("Usage: dispatch <EventName>");
+        eprintln!("Usage: dispatch <EventName> [--prompt]");
         process::exit(1);
     }
     let event = &args[1];
+    let prompt_mode = args.get(2).map_or(false, |a| a == "--prompt");
 
     let Some(hook_file) = event_to_hook_file(event) else {
         process::exit(0)
@@ -236,12 +265,6 @@ fn main() {
         process::exit(0);
     }
 
-    // Resolve FORGE_USER_ROOT
-    let user_root = forge_core::yaml::user_root(
-        &forge_root.to_string_lossy(),
-        &config.user.root,
-    );
-
     // Fast exit: check if any module handles this event
     let handlers: Vec<&String> = config
         .modules
@@ -252,6 +275,21 @@ fn main() {
     if handlers.is_empty() {
         process::exit(0);
     }
+
+    // --prompt mode: output Hook.md files from matching modules, then exit
+    if prompt_mode {
+        let prompts = collect_hook_prompts(&handlers, &module_base);
+        if !prompts.is_empty() {
+            print!("{prompts}");
+        }
+        process::exit(0);
+    }
+
+    // Resolve FORGE_USER_ROOT
+    let user_root = forge_core::yaml::user_root(
+        &forge_root.to_string_lossy(),
+        &config.user.root,
+    );
 
     let output_mode = event_to_output_mode(event);
 

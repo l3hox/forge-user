@@ -3,6 +3,19 @@
 user:
   root: Vaults/Personal
 
+# Project-level shared config. Single source of truth for paths used by
+# multiple modules. Module config.yaml can override any field.
+shared:
+  commands:
+    safe_read: Modules/forge-tlp/bin/safe-read
+  journal:
+    daily: Resources/Journals/Daily/YYYY/MM/YYYY-MM-DD.md
+  backlog: Orchestration/Backlog.md
+  memory:
+    imperatives: Orchestration/Memory/Imperatives
+    insights: Orchestration/Memory/Insights
+    ideas: Orchestration/Memory/Ideas
+
 # Order matters: modules execute in listed order per hook event.
 # Each entry is a directory under Modules/.
 modules:
@@ -12,3 +25,7 @@ modules:
   - forge-tlp         # PreToolUse — TLP file access gate (must block before journals)
   - forge-journals    # PreToolUse — journal template builder
   - forge-reflect     # SessionStart, Stop, PreCompact — surface digest + reflection enforcement
+  - forge-apple       # Platform — Apple Calendar + Reminders via ekctl (macOS)
+  - forge-microsoft   # Platform — M365 email, Teams, SharePoint via m365 CLI
+  - forge-google      # Platform — Google Workspace (placeholder)
+  - forge-proton      # Platform — Proton Mail via himalaya (placeholder)
