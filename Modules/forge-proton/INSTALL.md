@@ -4,7 +4,7 @@
 
 ## As part of forge-core (submodule)
 
-Already included in `forge.yaml`. No build step required.
+Already included in `defaults.yaml`. No build step required.
 
 ```yaml
 modules:

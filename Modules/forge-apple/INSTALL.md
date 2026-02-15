@@ -6,7 +6,7 @@
 
 Already included as a submodule. No build step required — this module uses shell scripts only.
 
-Ensure the module is listed in `forge.yaml`:
+Ensure the module is listed in `defaults.yaml`:
 
 ```yaml
 modules:
