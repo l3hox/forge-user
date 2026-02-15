@@ -19,3 +19,6 @@
 [submodule "Modules/forge-apple"]
 	path = Modules/forge-apple
 	url = https://github.com/N4M3Z/forge-apple.git
+[submodule "Modules/forge-images"]
+	path = Modules/forge-images
+	url = https://github.com/N4M3Z/forge-images.git
