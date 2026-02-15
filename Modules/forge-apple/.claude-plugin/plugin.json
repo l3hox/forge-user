@@ -1,8 +1,0 @@
-{
-  "name": "forge-apple",
-  "version": "0.1.0",
-  "description": "Apple platform integration — Safari tab capture (macOS). Calendar and Reminders via ekctl planned.",
-  "author": { "name": "Martin Zeman" },
-  "hooks": "./hooks/hooks.json",
-  "skills": ["./skills"]
-}
