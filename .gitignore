@@ -1,5 +1,6 @@
 .DS_Store
 .env
+TOOLS.md
 Modules/*/target/
 Core/target/
 forge-module/

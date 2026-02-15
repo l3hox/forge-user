@@ -102,21 +102,18 @@ Three-layer enforcement: `.claudeignore` hard-blocks RED, `tlp-guard` hook block
 
 ## Tools
 
-See `TOOLS.md` for full tool catalog with usage examples, "When to Use" triggers, and technical details.
+CLI tools available via Bash (zero tokens until invoked, prefer over MCP). Module-specific tools are documented in each module's README.
 
-Quick reference — CLI tools available via Bash (zero tokens until invoked, prefer over MCP):
+| Tool | Module | Purpose |
+|------|--------|---------|
+| `safe-read` | forge-tlp | Read AMBER files with `#tlp/red` sections stripped and secrets redacted |
+| `blind-metadata` | forge-tlp | Edit frontmatter on RED files without reading content |
+| `obsidian-base` | forge-obsidian | Resolve Obsidian Base files (.base) to JSONL |
+| `build-templates` | forge-journals | Merge SYSTEM + USER journal templates |
+| `surface` | forge-reflect | Session digest (auto-invoked at SessionStart) |
+| `insight`, `reflect` | forge-reflect | Session reflection enforcement (auto-invoked at Stop) |
 
-| Tool | Purpose |
-|------|---------|
-| `ekctl` | Apple Calendar + Reminders — list/add/complete/delete events and reminders |
-| `safe-read` | Read AMBER files with `#tlp/red` sections stripped and secrets redacted |
-| `blind-metadata` | Edit frontmatter on RED files without reading content |
-| `obsidian-uri` | Obsidian vault automation — rename with backlinks, frontmatter CRUD |
-| `yt-dlp` | YouTube metadata, subtitles, audio download |
-| `sync-agents` | Deploy Obsidian agents to `~/.claude/agents/` |
-| `calendar-today.sh` | Quick calendar query wrapper for ekctl |
-| `himalaya` | Multi-account email CLI — Proton Mail, iCloud, Outlook via IMAP |
-| `m365` | Microsoft 365 pipeline — email, Teams, SharePoint, OneDrive, Planner via Graph API |
+Personal tools (not committed): See `TOOLS.md` (gitignored) for local tool catalog including ekctl, himalaya, m365, and other user-specific utilities.
 
 ## Dependencies
 
@@ -446,26 +443,6 @@ Corresponding project work log entry in `Projects/Forge Framework/Forge Framewor
 - Formalized [[Zettelkasten]] pipeline — Literature → Permanent → Imperatives/Insights
 - Built `Hooks/obsidian-uri.sh` wrapper for [[Actions URI]] plugin
 ```
-
-## Calendar
-
-`Hooks/calendar-today.sh` queries Apple Calendar via `ekctl` (EventKit).
-
-```bash
-Hooks/calendar-today.sh                    # today's events
-Hooks/calendar-today.sh 2026-02-03         # specific date
-Hooks/calendar-today.sh 2026-02-03 2026-02-07  # date range
-```
-
-Output: clean JSON (title, calendar, start, end, location). Notes stripped, cancelled events filtered.
-
-### Calendar Aliases
-
-The `calendar` field in output contains an **ekctl alias name**. Configure your aliases via `ekctl alias set <name> <calendar-uuid>`. Common examples: `work`, `personal`, `family`, `gaming`.
-
-### Location-Based Planning
-
-When events have a `location` field, calculate travel time from home base (see `Modules/forge-journals/CONVENTIONS.md`). Add transport legs to daily plans with arrival times.
 
 ## Known Issues
 
