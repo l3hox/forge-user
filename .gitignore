@@ -6,6 +6,9 @@ Core/target/
 forge-module/
 Adapters/*
 !Adapters/.gitkeep
+!Adapters/*/
+Adapters/*/*
+!Adapters/*/install.sh
 Developer/*
 !Developer/.gitkeep
 Hooks/*
@@ -18,3 +21,4 @@ Vaults/*
 !Vaults/.gitkeep
 /config.yaml
 .claude/
+.opencode/
