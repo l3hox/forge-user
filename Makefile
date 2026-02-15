@@ -11,7 +11,7 @@ REFLECT_SRC   := $(shell find $(MODULES)/forge-reflect/src -name '*.rs')
 JOURNALS_SRC  := $(shell find $(MODULES)/forge-journals/src -name '*.rs')
 OBSIDIAN_SRC  := $(shell find $(MODULES)/forge-obsidian/src -name '*.rs')
 
-.PHONY: all build install test check clean deps templates check-submodules
+.PHONY: all build install uninstall test check clean deps templates check-submodules
 
 # --- Submodule check ---
 # Detect empty module directories from a non-recursive git clone.
@@ -34,6 +34,7 @@ $(CORE)/target/release/yaml $(CORE)/target/release/dispatch: $(CORE)/Cargo.toml 
 	cargo build --release --manifest-path $(CORE)/Cargo.toml
 
 $(MODULES)/forge-tlp/target/release/safe-read \
+$(MODULES)/forge-tlp/target/release/safe-write \
 $(MODULES)/forge-tlp/target/release/blind-metadata \
 $(MODULES)/forge-tlp/target/release/tlp-guard: $(MODULES)/forge-tlp/Cargo.toml $(TLP_SRC)
 	cargo build --release --manifest-path $(MODULES)/forge-tlp/Cargo.toml
@@ -52,6 +53,7 @@ $(MODULES)/forge-obsidian/target/release/obsidian-base: $(MODULES)/forge-obsidia
 build: check-submodules $(CORE)/target/release/yaml \
        $(CORE)/target/release/dispatch \
        $(MODULES)/forge-tlp/target/release/safe-read \
+       $(MODULES)/forge-tlp/target/release/safe-write \
        $(MODULES)/forge-tlp/target/release/blind-metadata \
        $(MODULES)/forge-tlp/target/release/tlp-guard \
        $(MODULES)/forge-reflect/target/release/reflect \
@@ -77,6 +79,7 @@ install: build templates
 	@ln -sf $(CORE)/target/release/yaml               $(BIN_DIR)/yaml
 	@ln -sf $(CORE)/target/release/dispatch            $(BIN_DIR)/dispatch
 	@ln -sf $(MODULES)/forge-tlp/target/release/safe-read       $(BIN_DIR)/safe-read
+	@ln -sf $(MODULES)/forge-tlp/target/release/safe-write      $(BIN_DIR)/safe-write
 	@ln -sf $(MODULES)/forge-tlp/target/release/blind-metadata  $(BIN_DIR)/blind-metadata
 	@ln -sf $(MODULES)/forge-tlp/target/release/tlp-guard       $(BIN_DIR)/tlp-guard
 	@ln -sf $(MODULES)/forge-reflect/target/release/insight     $(BIN_DIR)/insight
@@ -85,6 +88,14 @@ install: build templates
 	@ln -sf $(MODULES)/forge-journals/target/release/build-templates $(BIN_DIR)/build-templates
 	@ln -sf $(MODULES)/forge-obsidian/target/release/obsidian-base  $(BIN_DIR)/obsidian-base
 	@echo "Installed to $(BIN_DIR)"
+
+# --- Uninstall ---
+
+uninstall:
+	@for b in yaml dispatch safe-read safe-write blind-metadata tlp-guard reflect insight surface build-templates obsidian-base; do \
+	  if [ -L "$(BIN_DIR)/$$b" ]; then command rm -f "$(BIN_DIR)/$$b"; echo "  removed $$b"; fi; \
+	done
+	@echo "Uninstalled from $(BIN_DIR)"
 
 # --- Test ---
 
@@ -104,12 +115,22 @@ check:
 	@command -v git >/dev/null && echo "  ok git" || echo "  MISSING git"
 	@command -v gh >/dev/null && echo "  ok gh" || echo "  MISSING gh (brew install gh)"
 	@echo "=== Binaries ==="
-	@for b in yaml dispatch safe-read blind-metadata tlp-guard reflect insight surface build-templates obsidian-base; do \
+	@for b in yaml dispatch safe-read safe-write blind-metadata tlp-guard reflect insight surface build-templates obsidian-base; do \
 	  command -v $$b >/dev/null && echo "  ok $$b" || echo "  MISSING $$b (run make install)"; \
 	done
 	@echo "=== Modules ==="
 	@for m in forge-obsidian forge-steering forge-avatar forge-tlp forge-journals forge-reflect; do \
 	  test -f $(MODULES)/$$m/module.yaml && echo "  ok $$m" || echo "  MISSING $$m"; \
+	done
+	@echo "=== Platform Modules ==="
+	@for m in forge-apple forge-microsoft forge-google forge-proton; do \
+	  if test -f $(MODULES)/$$m/module.yaml; then \
+	    if ls $(MODULES)/$$m/skills/*/SKILL.md >/dev/null 2>&1; then \
+	      echo "  ok $$m"; \
+	    else \
+	      echo "  scaffold $$m"; \
+	    fi; \
+	  fi; \
 	done
 
 # --- Dependencies ---

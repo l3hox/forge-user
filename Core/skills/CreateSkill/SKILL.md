@@ -96,11 +96,29 @@ Skills can execute shell commands on load using `!` backtick lines at the end of
 
 These run when the skill is invoked. Use for loading additional context, checking prerequisites, or initializing state.
 
+### Canon + Sidecar Pattern
+
+Promoted skills use two files side by side:
+
+| File | Purpose | Managed by |
+|------|---------|------------|
+| `SKILL.md` | **Canon** — Claude Code frontmatter (`name:`, `description:`, `argument-hint:`, `version:`) + skill body | Claude / AI |
+| `SKILL.yaml` | **Sidecar** — Obsidian metadata (`title:`, `aliases:`, `tags:`, `keywords:`, `collection:`, `icon:`, `cssclasses:`, `created:`, `updated:`, `related:`) | Obsidian Linter |
+
+**Why separate files?** The Obsidian Linter reformats frontmatter on save — it adds `title:`, reorders keys, and may strip unrecognized fields like `name:`. If both Claude Code and Obsidian metadata live in SKILL.md, the Linter overwrites Claude's fields. Separating them prevents cross-contamination.
+
+**Round-trip workflow:**
+- `forge-promote` extracts non-Claude keys into `SKILL.yaml` (via `promote.yaml` allowlist)
+- `forge-draft` merges `SKILL.yaml` back into frontmatter when pulling into the vault
+- The allowlist lives in `Modules/forge-obsidian/promote.yaml`
+
+**Rule:** Moving skills upstream (vault → module) MUST always produce both files. A promote without a sidecar is incomplete.
+
 ### Development Lifecycle
 
-1. **Draft** — `/Draft SkillName` copies a module skill to the vault workspace for editing in Obsidian
+1. **Draft** — `/Draft SkillName` copies a module skill to the vault workspace for editing in Obsidian (restores sidecar metadata into frontmatter)
 2. **Edit** — modify the vault copy; it immediately overrides the module version
-3. **Promote** — `/Promote SkillName` pushes the vault copy back to its source module
+3. **Promote** — `/Promote SkillName` pushes the vault copy back to its source module (extracts sidecar, strips vault keys, creates Upstream symlink)
 4. **Register** — run `/Update` to regenerate configs if skill directories changed
 
 For brand-new skills: create directly in `$FORGE_USER_ROOT/Orchestration/Skills/SkillName/SKILL.md` with `source_module: <target-module>` in frontmatter, then `/Promote` when ready.

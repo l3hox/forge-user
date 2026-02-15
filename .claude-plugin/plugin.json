@@ -1,7 +1,7 @@
 {
   "name": "forge-core",
   "version": "0.3.0",
-  "description": "Forge Framework — module dispatcher for AI coding tools. Loads hook-based modules from sibling directories via forge.yaml.",
+  "description": "Forge Framework — module dispatcher for AI coding tools.",
   "author": {
     "name": "Martin Zeman"
   },
@@ -11,14 +11,10 @@
     "./Core/skills",
     "./Modules/forge-obsidian/skills",
     "./Modules/forge-steering/skills",
-    "./Vaults/Personal/Orchestration/Skills",
     "./Modules/forge-avatar/skills",
     "./Modules/forge-tlp/skills",
     "./Modules/forge-journals/skills",
     "./Modules/forge-reflect/skills",
-    "./Modules/forge-apple/skills",
-    "./Modules/forge-microsoft/skills",
-    "./Modules/forge-google/skills",
-    "./Modules/forge-proton/skills"
+    "./Modules/forge-apple/skills"
   ]
 }

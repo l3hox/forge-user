@@ -84,7 +84,7 @@ claude plugin install https://github.com/N4M3Z/forge-core.git
 | Hook dispatcher | `Core/bin/dispatch` | Routes all Claude Code events to modules (Rust binary) |
 | YAML CLI | `Core/bin/yaml` | YAML config reader (Rust binary) |
 | Hook registration | `Core/hooks/hooks.json` | Registers events with Claude Code |
-| Module execution order | `forge.yaml` | Controls which modules run and in what order |
+| Module execution order | `defaults.yaml` | Controls which modules run and in what order |
 | Plugin manifest | `.claude-plugin/plugin.json` | Claude Code auto-discovery |
 | Shared libraries | `Core/lib/` | `strip-front.sh`, `ensure-built.sh` |
 | forge-obsidian | `Modules/forge-obsidian/` | Obsidian vault conventions (SessionStart) |
@@ -101,7 +101,7 @@ Modules are git submodules under `Modules/`. Each has:
 - `hooks/` — event handler scripts
 - `INSTALL.md` / `VERIFY.md` — module-specific installation and verification
 
-Most modules also ship `defaults.yaml` (config defaults) and `lib/load.sh` (standalone content loader). The dispatcher reads `forge.yaml` for execution order, checks each module's `module.yaml` for event subscriptions, and runs matching hook scripts.
+Most modules also ship `defaults.yaml` (config defaults) and `lib/load.sh` (standalone content loader). The dispatcher reads `defaults.yaml` for execution order, checks each module's `module.yaml` for event subscriptions, and runs matching hook scripts.
 
 ### Rust Binaries
 
@@ -166,7 +166,7 @@ make test
 - Check `.gitmodules` for correct URLs
 
 **Module not executing?**
-- Verify it's listed in `forge.yaml`
+- Verify it's listed in `defaults.yaml`
 - Check its `module.yaml` declares the event
 - Check its `hooks/` directory has the matching script
 - Run `make check` for a full diagnostic

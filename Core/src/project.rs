@@ -1,11 +1,11 @@
-//! Project-level shared configuration from `forge.yaml`.
+//! Project-level shared configuration from `defaults.yaml` / `config.yaml`.
 //!
 //! Provides vault topology values (content paths, tool paths) that multiple
 //! modules need. Module-specific behavior config stays in module `defaults.yaml`.
 
 use serde::Deserialize;
 
-/// Project-wide shared configuration from `forge.yaml`'s `shared:` section.
+/// Project-wide shared configuration from `defaults.yaml`'s `shared:` section.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
 pub struct ProjectConfig {
@@ -72,7 +72,7 @@ impl Default for SharedMemory {
     }
 }
 
-/// Internal: full forge.yaml shape for shared config extraction.
+/// Internal: full defaults.yaml / config.yaml shape for shared config extraction.
 #[derive(Deserialize, Default)]
 struct ForgeYaml {
     #[serde(default)]
@@ -80,8 +80,8 @@ struct ForgeYaml {
 }
 
 impl ProjectConfig {
-    /// Load from `forge.yaml` discovered via env vars or cwd.
-    /// Returns compiled defaults if `forge.yaml` is missing or has no `shared:` key.
+    /// Load from `defaults.yaml` / `config.yaml` discovered via env vars or cwd.
+    /// Returns compiled defaults if neither file is found or has no `shared:` key.
     pub fn load() -> Self {
         let Some((_, content)) = crate::yaml::find_forge_root() else {
             return Self::default();
@@ -122,7 +122,7 @@ mod tests {
     fn load_from_forge_yaml_with_shared() {
         let dir = tempfile::tempdir().unwrap();
         fs::write(
-            dir.path().join("forge.yaml"),
+            dir.path().join("defaults.yaml"),
             concat!(
                 "user:\n  root: Vaults/Personal\n",
                 "shared:\n",
@@ -155,7 +155,7 @@ mod tests {
     fn load_without_shared_section_returns_defaults() {
         let dir = tempfile::tempdir().unwrap();
         fs::write(
-            dir.path().join("forge.yaml"),
+            dir.path().join("defaults.yaml"),
             "user:\n  root: Vaults/Personal\nmodules: []\n",
         )
         .unwrap();
@@ -173,7 +173,7 @@ mod tests {
     fn partial_shared_fills_defaults() {
         let dir = tempfile::tempdir().unwrap();
         fs::write(
-            dir.path().join("forge.yaml"),
+            dir.path().join("defaults.yaml"),
             "shared:\n  backlog: Custom/Backlog.md\nmodules: []\n",
         )
         .unwrap();

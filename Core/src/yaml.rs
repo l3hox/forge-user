@@ -3,7 +3,7 @@
 //! Utilities:
 //! - `load_config` — deserialize config.yaml (or defaults.yaml fallback)
 //! - `user_root` — resolve `FORGE_USER_ROOT` from env or config
-//! - `find_forge_root` — locate forge.yaml from env vars or cwd
+//! - `find_forge_root` — locate project root via defaults.yaml from env vars or cwd
 //! - `resolve_path` — join a relative path with user root or cwd
 
 use serde::de::DeserializeOwned;
@@ -37,7 +37,7 @@ pub fn load_config<T: DeserializeOwned>(dir: &Path) -> Result<T, String> {
 /// Priority:
 /// 1. `FORGE_USER_ROOT` env var (set by dispatch for hook scripts)
 /// 2. Caller-provided `config_root` joined with `project_root`
-/// 3. Discovery: find `forge.yaml` via `FORGE_ROOT` / `CLAUDE_PROJECT_ROOT` / cwd
+/// 3. Discovery: find `defaults.yaml` via `FORGE_ROOT` / `CLAUDE_PROJECT_ROOT` / cwd
 ///    and extract `user.root`
 /// 4. Empty string (fall back to cwd in `resolve_path`)
 pub fn user_root(project_root: &str, config_root: &str) -> String {
@@ -47,18 +47,18 @@ pub fn user_root(project_root: &str, config_root: &str) -> String {
             return val;
         }
     }
-    // Tier 1: caller provides config root (dispatch already parsed forge.yaml)
+    // Tier 1: caller provides config root (dispatch already parsed defaults.yaml)
     if !config_root.is_empty() {
         return Path::new(project_root)
             .join(config_root)
             .to_string_lossy()
             .into_owned();
     }
-    // Tier 2: discover from forge.yaml (standalone binary invocation)
+    // Tier 2: discover from defaults.yaml/config.yaml (standalone binary invocation)
     discover_user_root().unwrap_or_default()
 }
 
-/// Minimal forge.yaml shape for extracting `user.root`.
+/// Minimal defaults.yaml shape for extracting `user.root`.
 #[derive(serde::Deserialize, Default)]
 struct ForgeUserConfig {
     #[serde(default)]
@@ -71,9 +71,11 @@ struct ForgeUserRoot {
     root: String,
 }
 
-/// Find the forge project root directory and read `forge.yaml` content.
+/// Find the forge project root directory and read config content.
 ///
 /// Checks `FORGE_ROOT`, `CLAUDE_PROJECT_ROOT`, then cwd.
+/// Looks for `defaults.yaml` as the project marker (committed).
+/// If `config.yaml` exists (gitignored user override), returns its content instead.
 /// Returns `(root_dir, file_content)` or `None` if not found.
 pub fn find_forge_root() -> Option<(PathBuf, String)> {
     let candidates: Vec<PathBuf> = [
@@ -89,15 +91,24 @@ pub fn find_forge_root() -> Option<(PathBuf, String)> {
     .collect();
 
     for candidate in &candidates {
-        let forge_yaml = candidate.join("forge.yaml");
-        if let Ok(content) = fs::read_to_string(&forge_yaml) {
+        let defaults = candidate.join("defaults.yaml");
+        if defaults.exists() {
+            // config.yaml overrides defaults.yaml (same pattern as modules)
+            let config = candidate.join("config.yaml");
+            let content = if config.exists() {
+                fs::read_to_string(&config).unwrap_or_else(|_| {
+                    fs::read_to_string(&defaults).unwrap_or_default()
+                })
+            } else {
+                fs::read_to_string(&defaults).unwrap_or_default()
+            };
             return Some((candidate.clone(), content));
         }
     }
     None
 }
 
-/// Try to find `forge.yaml` and extract `user.root`.
+/// Try to find config.yaml / defaults.yaml and extract `user.root`.
 fn discover_user_root() -> Option<String> {
     let (root, content) = find_forge_root()?;
     let config: ForgeUserConfig = serde_yaml::from_str(&content).ok()?;
@@ -157,7 +168,7 @@ mod tests {
         std::env::remove_var("FORGE_ROOT");
         std::env::remove_var("CLAUDE_PROJECT_ROOT");
         let result = user_root("/project", "");
-        // May discover from cwd's forge.yaml or return empty
+        // May discover from cwd's defaults.yaml or return empty
         // (depends on test runner cwd — just ensure no panic)
         let _ = result;
     }
@@ -166,7 +177,7 @@ mod tests {
     fn find_forge_root_returns_content() {
         let dir = tempfile::tempdir().unwrap();
         let yaml_content = "user:\n  root: Vaults/Personal\nmodules: []\n";
-        fs::write(dir.path().join("forge.yaml"), yaml_content).unwrap();
+        fs::write(dir.path().join("defaults.yaml"), yaml_content).unwrap();
 
         std::env::set_var("FORGE_ROOT", dir.path());
         std::env::remove_var("CLAUDE_PROJECT_ROOT");
@@ -188,7 +199,7 @@ mod tests {
         std::env::remove_var("CLAUDE_PROJECT_ROOT");
 
         let result = find_forge_root();
-        // No forge.yaml in temp dir — may fall through to cwd
+        // No defaults.yaml in temp dir — may fall through to cwd
         // Just ensure no panic
         let _ = result;
 
@@ -196,10 +207,10 @@ mod tests {
     }
 
     #[test]
-    fn discover_user_root_from_forge_root() {
+    fn discover_user_root_from_defaults() {
         let dir = tempfile::tempdir().unwrap();
         fs::write(
-            dir.path().join("forge.yaml"),
+            dir.path().join("defaults.yaml"),
             "user:\n  root: Vaults/Personal\nmodules: []\n",
         )
         .unwrap();
@@ -209,14 +220,47 @@ mod tests {
         std::env::remove_var("CLAUDE_PROJECT_ROOT");
 
         let result = user_root("", "");
-        let expected = dir.path().join("Vaults/Personal").to_string_lossy().into_owned();
+        let expected = dir
+            .path()
+            .join("Vaults/Personal")
+            .to_string_lossy()
+            .into_owned();
         assert_eq!(result, expected);
 
         std::env::remove_var("FORGE_ROOT");
     }
 
     #[test]
-    fn discover_user_root_no_forge_yaml() {
+    fn config_yaml_overrides_defaults() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(
+            dir.path().join("defaults.yaml"),
+            "user:\n  root: \"\"\nmodules: []\n",
+        )
+        .unwrap();
+        fs::write(
+            dir.path().join("config.yaml"),
+            "user:\n  root: Vaults/Personal\n",
+        )
+        .unwrap();
+
+        std::env::remove_var("FORGE_USER_ROOT");
+        std::env::set_var("FORGE_ROOT", dir.path());
+        std::env::remove_var("CLAUDE_PROJECT_ROOT");
+
+        let result = user_root("", "");
+        let expected = dir
+            .path()
+            .join("Vaults/Personal")
+            .to_string_lossy()
+            .into_owned();
+        assert_eq!(result, expected);
+
+        std::env::remove_var("FORGE_ROOT");
+    }
+
+    #[test]
+    fn discover_user_root_no_defaults() {
         let dir = tempfile::tempdir().unwrap();
 
         std::env::remove_var("FORGE_USER_ROOT");

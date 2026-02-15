@@ -1,7 +1,10 @@
 # Forge Core configuration.
 
+# Point at your Obsidian vault for external content.
+# New users: leave empty (forge-init scaffolds Orchestration/ at project root).
+# Power users: create config.yaml (gitignored) with your vault path.
 user:
-  root: Vaults/Personal
+  root: ""
 
 # Project-level shared config. Single source of truth for paths used by
 # multiple modules. Module config.yaml can override any field.

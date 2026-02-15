@@ -19,70 +19,21 @@ This environment has shell aliases that add interactive flags (`-i`) to common c
 
 ## Structure
 
+Key directories — see [Architecture](Core/docs/Architecture.md) for the full tree:
+
 ```
-CLAUDE.md                              # This file — routing + rules
-Makefile                               # Build, install, test, check
-forge.yaml                             # Module order + user.root + shared config
-Core/                                  # Framework internals (Rust crate)
-  Cargo.toml                           # Rust package — yaml + dispatch binaries
-  src/
-    lib.rs                             # Library crate root
-    yaml.rs                            # YAML loading, user_root resolution, find_forge_root
-    project.rs                         # ProjectConfig — shared config from forge.yaml
-    bin/yaml.rs                        # YAML CLI binary (replaces parser.sh)
-    bin/dispatch.rs                    # Hook dispatcher binary (replaces dispatch.sh)
-  bin/
-    yaml                               # Shell wrapper — lazy-builds yaml binary
-    dispatch                           # Shell wrapper — lazy-builds dispatch binary
-    forge-init.sh                      # Scaffold + generate platform config
-    forge-update.sh                    # Regenerate configs from content
-  hooks/
-    hooks.json                         # Claude Code hook registration
-  lib/
-    strip-front.sh                     # YAML frontmatter stripper
-    load.sh                            # Content loader (system + user tiers)
-    ensure-built.sh                    # Lazy Rust compilation helper
-  skills/
-    Init/SKILL.md                      # /Init skill
-    Update/SKILL.md                    # /Update skill
-    Skills/SKILL.md                    # /Skills skill
+defaults.yaml                          # Module order + shared config (committed)
+config.yaml                            # Local override — user.root, module list (gitignored)
+Core/                                  # Framework (Rust crate: yaml + dispatch binaries)
+  hooks/hooks.json                     # Single entry point — all events → dispatch binary
+  skills/                              # Core skills: /Init, /Update, /Skills
 Modules/                               # Git submodules (each independently clonable)
-  forge-obsidian/                      # Obsidian vault conventions (SessionStart)
-  forge-steering/                      # Behavioral steering rules (SessionStart)
-  forge-avatar/                        # Digital avatar loader (SessionStart)
-  forge-tlp/                           # TLP file access control (PreToolUse, Rust)
-  forge-journals/                      # Journal ops — /log, /daily-plan, /daily-review, /weekly-review, /timesheet (Rust + shell)
-  forge-reflect/                       # Session reflection enforcement (Stop, PreCompact, Rust)
-Hooks/                                 # User utilities (calendar-today.sh) — gitignored contents
-Adapters/                              # GENERATED configs (claude-code, cursor, copilot, opencode)
-Scratch/                               # Ephemeral workspace — gitignored contents
-Vaults/Personal/                       # Main Obsidian vault (OPERA + CODE) — gitignored contents
-Vaults/Leviathan/                      # Campaign/gaming vault
-Developer/                             # Reference implementations & external projects — gitignored contents
-
-Vaults/Personal/Resources/
-  Avatar/                              # Digital avatar — identity + self-knowledge (loaded at session start)
-    Identity.md                        # Who the user is
-    Preferences.md                     # Communication and code style guidelines
-    Goals/                             # Mission (M1–M2) and active objectives (G1–G5)
-    Faultlines/                        # Civilization-level tensions (FL1–FL4)
-    Beliefs/                           # Core convictions and values (B1–B12)
-    Strategies/                        # Approaches to problem-solving (S1–S6)
-    Models/                            # Mental frameworks for decisions (MD1–MD7)
-    Narratives/                        # Elevator pitch (N1, draft)
-    Challenges/                        # Personal obstacles (C1–C9)
-    Frames/                            # Decision lenses (F1–F5)
-
-Vaults/Personal/Orchestration/         # Ecosystem control plane (source of truth)
-  Orchestration.md                     # Map of Content — links to everything below
-  Agents/                              # Specialist personas
-  Patterns/                            # Prompt templates with {input} (4 workflow patterns)
-  Templates/                           # Scaffolds for Patterns, Agents, Imperatives, Insights, Ideas
-  Pipeline/                            # Zettelkasten stages: Fleeting → Literature → Permanent → Review
-  Backlog.md                           # Claude's persistent task backlog (Obsidian Tasks format)
-  Memory/                              # Imperatives/ + Insights/ + Ideas/ (individual files)
-  Steering/                            # User behavioral rules (loaded by forge-steering at SessionStart)
-  Design/                              # Design docs for ecosystem features
+Hooks/                                 # User utilities — gitignored
+Adapters/                              # GENERATED platform configs — never edit directly
+Scratch/                               # Ephemeral workspace — gitignored
+Vaults/Personal/                       # Main Obsidian vault (OPERA) — gitignored
+  Resources/Avatar/                    # Digital avatar (Identity, Preferences, Goals, Beliefs, etc.)
+  Orchestration/                       # Control plane (Agents, Patterns, Memory, Steering, Backlog)
 ```
 
 ## Wikilinks
@@ -95,8 +46,8 @@ Three-layer enforcement: `.claudeignore` hard-blocks RED, `tlp-guard` hook block
 
 | Level | Read | Edit/Write |
 |-------|------|------------|
-| RED | Blocked — no access | Blocked |
-| AMBER | Blocked — ask user, then `safe-read` via Bash | Allowed (never output verbatim) |
+| RED | Blocked — no access | `blind-metadata` (frontmatter only) |
+| AMBER | `safe-read` via Bash | `safe-write edit` or `safe-write write` via Bash |
 | GREEN | Open | Open |
 | CLEAR | Open | Open |
 
@@ -107,6 +58,7 @@ CLI tools available via Bash (zero tokens until invoked, prefer over MCP). Modul
 | Tool | Module | Purpose |
 |------|--------|---------|
 | `safe-read` | forge-tlp | Read AMBER files with `#tlp/red` sections stripped and secrets redacted |
+| `safe-write` | forge-tlp | Write/edit AMBER files preserving hidden `#tlp/red` blocks and secrets |
 | `blind-metadata` | forge-tlp | Edit frontmatter on RED files without reading content |
 | `obsidian-base` | forge-obsidian | Resolve Obsidian Base files (.base) to JSONL |
 | `build-templates` | forge-journals | Merge SYSTEM + USER journal templates |
@@ -117,36 +69,14 @@ Personal tools (not committed): See `TOOLS.md` (gitignored) for local tool catal
 
 ## Dependencies
 
-Run `make install` to build all binaries and symlink to `~/.local/bin`, or `make check` for a dry-run audit. Use `make deps` to install system prerequisites.
-
-### Required
-
-| Package | Install | Purpose |
-|---------|---------|---------|
-| `python3` | `xcode-select --install` | URL encoding (obsidian-uri.sh), JSON processing |
-| `rust` | `curl https://sh.rustup.rs -sSf \| sh` | Build Forge modules (forge-tlp, forge-journals, forge-reflect, forge-obsidian) |
-| `git` | `xcode-select --install` | Version control + submodules |
-| `curl` | system | HTTP requests (upstream checks) |
-| `gh` | [cli.github.com](https://cli.github.com/) | GitHub CLI — PRs, issues, API |
-
-**macOS**: See `Modules/forge-apple/INSTALL.md` for Homebrew and `brew install` commands (gh, python3, jq, yt-dlp). Module-specific dependencies (ekctl, himalaya, m365) are listed in each module's `INSTALL.md`.
-
-### Obsidian Plugins (manual install)
-
-| Plugin | Purpose |
-|--------|---------|
-| Actions URI | Vault automation from CLI (rename with backlinks, frontmatter ops) |
-| Linter | Enforces frontmatter schema on save |
-| Folder Notes | Folder = note (MoC pattern) |
-| Journals | Daily/weekly/monthly log structure |
-| Tasks | Task management with Dataview format |
+Run `make deps && make install` to build all binaries and symlink to `~/.local/bin`. See [README](README.md) for full build commands and [CONTRIBUTING](CONTRIBUTING.md) for testing.
 
 ### Forge Modules (Rust, built by `make install`)
 
 | Module | Binaries | Purpose |
 |--------|----------|---------|
 | `forge-core` | `yaml`, `dispatch` | YAML CLI + hook dispatcher |
-| `forge-tlp` | `safe-read`, `blind-metadata`, `tlp-guard` | TLP file access control |
+| `forge-tlp` | `safe-read`, `safe-write`, `blind-metadata`, `tlp-guard` | TLP file access control |
 | `forge-reflect` | `insight`, `reflect`, `surface` | Session reflection enforcement |
 | `forge-journals` | `build-templates` | SYSTEM/USER template merging with data-driven transform rules |
 | `forge-obsidian` | `obsidian-base` | Obsidian Base file resolver |
@@ -154,46 +84,23 @@ Run `make install` to build all binaries and symlink to `~/.local/bin`, or `make
 ## Build & Test
 
 ```bash
-make install                  # build all binaries, symlink to ~/.local/bin
-make test                     # run all Rust tests
-make check                    # dry-run audit (prerequisites, binaries, modules)
-make deps                     # install system prerequisites (cargo, gh)
-make clean                    # remove all build artifacts
+make install                  # build all, symlink to ~/.local/bin
+make test                     # all Rust tests
+make check                    # dry-run audit
 ```
 
-### Individual modules
+Individual module tests:
 
 ```bash
-cargo test --manifest-path Core/Cargo.toml                     # yaml, dispatch, project unit tests
-cargo test --manifest-path Modules/forge-tlp/Cargo.toml        # integration tests (safe_read, tlp_guard, blind_metadata)
-cargo test --manifest-path Modules/forge-journals/Cargo.toml   # unit + integration tests (build-templates)
-cargo test --manifest-path Modules/forge-reflect/Cargo.toml    # config, surface, transcript, prompt tests
+cargo test --manifest-path Core/Cargo.toml                     # yaml, dispatch, project
+cargo test --manifest-path Modules/forge-tlp/Cargo.toml        # safe_read, tlp_guard, blind_metadata
+cargo test --manifest-path Modules/forge-journals/Cargo.toml   # build-templates
+cargo test --manifest-path Modules/forge-reflect/Cargo.toml    # config, surface, transcript, prompt
 ```
 
-Rust binaries use lazy compilation: shell wrappers in module `bin/` directories call `cargo build --release` on first invocation if the binary is missing.
+Adapters in `Adapters/` are generated — never edit directly. Source of truth: `Resources/Avatar/`, `Orchestration/Agents/*.md`. Regenerate with `bash Core/bin/forge-update.sh`.
 
-### Adapters
-
-```bash
-bash Core/bin/forge-init.sh                   # scaffold + generate (auto-detect platform)
-bash Core/bin/forge-init.sh --platform cursor  # explicit platform
-bash Core/bin/forge-update.sh                  # regenerate from forge.local.yaml
-bash Core/bin/forge-update.sh --platform all   # regenerate all platforms
-Adapters/build.sh                              # deprecated wrapper → forge-update --platform all
-Adapters/check-upstream.sh                     # check forked patterns/agents against upstream repos
-```
-
-Source of truth: `Resources/Avatar/` (Identity, Preferences, Goals, Faultlines, Beliefs, Strategies, Models, Frames), `Orchestration/Agents/*.md`. Never edit adapter output directly. Platform configs in `Adapters/` are generated by `forge-update.sh`.
-
-### Agent sync
-
-```bash
-Hooks/sync-agents.sh              # sync Obsidian agents → ~/.claude/agents/
-Hooks/sync-agents.sh --dry-run    # preview without writing
-Hooks/sync-agents.sh --clean      # remove synced agents, then regenerate
-```
-
-Reads `claude.name`, `claude.model`, `claude.description`, `claude.tools` from agent frontmatter. Agents without `claude.name` are skipped.
+Agent sync: `Hooks/sync-agents.sh` deploys Obsidian agents to `~/.claude/agents/` (reads `claude.name`, `claude.model`, `claude.description`, `claude.tools` from frontmatter).
 
 ## Three-Layer Architecture
 
@@ -209,7 +116,7 @@ Identity tells the AI who it's working with. Behaviour modules enforce rules and
 
 ## Module Hooks
 
-`Core/hooks/hooks.json` is the **single entry point** — Claude Code routes all events to the `dispatch` binary, which reads `forge.yaml` and runs each module's hook scripts in order. Module-level `hooks.json` files exist for standalone plugin use (when a module is installed independently, not via forge-core).
+`Core/hooks/hooks.json` is the **single entry point** — Claude Code routes all events to the `dispatch` binary, which reads `defaults.yaml` (or `config.yaml` override) and runs each module's hook scripts in order. Module-level `hooks.json` files exist for standalone plugin use (when a module is installed independently, not via forge-core).
 
 ### Dispatch flow
 
@@ -220,7 +127,7 @@ Claude Code Event
   hooks.json ──► dispatch <EventName>
        │
        ├── Resolve forge root (CLAUDE_PLUGIN_ROOT → FORGE_ROOT → exe ancestor)
-       ├── Parse forge.yaml (user.root → FORGE_USER_ROOT, modules → execution order)
+       ├── Parse defaults.yaml + config.yaml (user.root → FORGE_USER_ROOT, modules → order)
        ├── Filter modules (3-tier event check, see below)
        │
        ▼  For each matching module:
@@ -253,7 +160,7 @@ Determines which modules handle a given event. Higher tiers are authoritative �
 
 ### Hook dispatch table
 
-Forge-core dispatches hooks to modules in `forge.yaml` order:
+Forge-core dispatches hooks to modules in `defaults.yaml` order:
 
 | Module | Event | Trigger |
 |--------|-------|---------|
@@ -270,10 +177,10 @@ A skill can include a `Hook.md` file alongside its `SKILL.md`. This provides an 
 
 ## Shared Configuration
 
-`forge.yaml`'s `shared:` section is the single source of truth for vault topology paths used by multiple modules (journal location, backlog, memory directories, safe-read command). Without it, each module would hardcode the same paths independently.
+`defaults.yaml`'s `shared:` section is the single source of truth for vault topology paths used by multiple modules (journal location, backlog, memory directories, safe-read command). Without it, each module would hardcode the same paths independently.
 
 ```yaml
-# forge.yaml
+# defaults.yaml
 shared:
   commands:
     safe_read: Modules/forge-tlp/bin/safe-read
@@ -290,16 +197,16 @@ shared:
 
 ```
 1. Module config.yaml      gitignored user override — value ≠ compiled default, never overwritten
-2. forge.yaml shared:      project-level source of truth — applied via apply_shared()
+2. defaults.yaml shared:   project-level source of truth — applied via apply_shared()
 3. Module defaults.yaml    module-shipped defaults — identical to compiled defaults for shared fields
 4. Compiled Default impl   last resort — no files needed
 ```
 
-Modules call `forge_core::project::ProjectConfig::load()` in their `Config::load()`, then `apply_shared()` overlays forge.yaml values onto fields still at compiled defaults. A `config.yaml` override changes the value away from default, so `apply_shared()` skips it.
+Modules call `forge_core::project::ProjectConfig::load()` in their `Config::load()`, then `apply_shared()` overlays `defaults.yaml` values onto fields still at compiled defaults. A `config.yaml` override changes the value away from default, so `apply_shared()` skips it.
 
 ### Config discovery
 
-`find_forge_root()` locates forge.yaml: `FORGE_ROOT` env → `CLAUDE_PROJECT_ROOT` env → cwd. This means Rust binaries work via dispatch (env set), as Claude Code plugins (`CLAUDE_PROJECT_ROOT` automatic), or standalone CLI (cwd). User root resolves via: `FORGE_USER_ROOT` env → `forge.yaml user.root` → cwd fallback.
+`find_forge_root()` locates `defaults.yaml`: `FORGE_ROOT` env → `CLAUDE_PROJECT_ROOT` env → cwd. If `config.yaml` exists alongside it, its content is used instead (local override). Rust binaries work via dispatch (env set), as Claude Code plugins (`CLAUDE_PROJECT_ROOT` automatic), or standalone CLI (cwd). User root resolves via: `FORGE_USER_ROOT` env → `user.root` field → cwd fallback.
 
 When modifying module config structs, ensure shared fields appear in both the compiled `Default` impl and `defaults.yaml` (for standalone use), and are wired through `apply_shared()`.
 
@@ -447,5 +354,5 @@ Corresponding project work log entry in `Projects/Forge Framework/Forge Framewor
 ## Known Issues
 
 1. **Do not symlink plugins into the cache**: Claude Code periodically wipes `~/.claude/plugins/cache/`, destroying symlinks and replacing them with directory copies. The `.claude-plugin/plugin.json` at project root auto-discovers forge-core. Production: push to GitHub → marketplace → `/plugin install`.
-2. **Obsidian Linter auto-formats frontmatter**: After safe-reading an AMBER file, the Linter may reformat it (quotes, field order, timestamps). This causes "file modified since read" errors with the Edit tool. **Workaround**: Use Write (full overwrite) instead of Edit for AMBER files. Preserve the Linter-formatted frontmatter from safe-read output.
+2. **Obsidian Linter auto-formats frontmatter**: After safe-reading an AMBER file, the Linter may reformat it (quotes, field order, timestamps). This causes "file modified since read" errors with the Edit tool. **Fix**: Use `safe-write edit` or `safe-write write` via Bash instead of the Edit/Write tools for AMBER files. `safe-write` preserves hidden `#tlp/red` blocks and redacted secrets during writes.
 3. **Shell aliases break non-interactive commands**: See **Shell** section at top for full table. `cd`, `cp`, `mv`, `rm` are all aliased. Use `command`/`builtin` prefix.

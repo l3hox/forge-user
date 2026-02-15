@@ -143,22 +143,42 @@ ENDOFFILE
   # Core skills
   [ -d "$FORGE_ROOT/Core/skills" ] && skills+=("./Core/skills")
 
-  # Walk forge.yaml modules for skills/, commands/, and steering paths
+  # Read defaults.yaml for modules, config.yaml overlays user.root only
+  # (mirrors dispatch.rs merge logic)
+  local _defaults="$FORGE_ROOT/defaults.yaml"
+  local _config="$FORGE_ROOT/config.yaml"
+
   local -a modules=()
-  if [ -f "$FORGE_ROOT/forge.yaml" ]; then
+  # Modules always come from defaults.yaml (config.yaml can override if non-empty)
+  local _mod_src="$_defaults"
+  if [ -f "$_config" ]; then
+    local _cfg_mods
+    _cfg_mods=$("$YAML" list "$_config" modules 2>/dev/null || true)
+    if [ -n "$_cfg_mods" ]; then
+      _mod_src="$_config"
+    fi
+  fi
+  if [ -f "$_mod_src" ]; then
     while IFS= read -r mod; do
       [ -n "$mod" ] && modules+=("$mod")
-    done < <("$YAML" list "$FORGE_ROOT/forge.yaml" modules)
+    done < <("$YAML" list "$_mod_src" modules)
   fi
 
-  # Resolve user root for steering path resolution
-  local _user_root
-  _user_root=$("$YAML" nested "$FORGE_ROOT/forge.yaml" user root)
+  # Resolve user root: config.yaml overrides defaults.yaml
+  local _user_root=""
+  if [ -f "$_config" ]; then
+    _user_root=$("$YAML" nested "$_config" user root 2>/dev/null || true)
+  fi
+  if [ -z "$_user_root" ] && [ -f "$_defaults" ]; then
+    _user_root=$("$YAML" nested "$_defaults" user root 2>/dev/null || true)
+  fi
   local _user_root_abs="${FORGE_USER_ROOT:-${_user_root:+$FORGE_ROOT/$_user_root}}"
 
   for mod in "${modules[@]}"; do
     local mod_dir="$FORGE_ROOT/Modules/$mod"
-    [ -d "$mod_dir/skills" ] && skills+=("./Modules/$mod/skills")
+    if [ -d "$mod_dir/skills" ] && compgen -G "$mod_dir/skills/*/SKILL.md" >/dev/null 2>&1; then
+      skills+=("./Modules/$mod/skills")
+    fi
     [ -d "$mod_dir/commands" ] && commands+=("./Modules/$mod/commands")
 
     # Steering paths with SkillName/SKILL.md structure become skill directories

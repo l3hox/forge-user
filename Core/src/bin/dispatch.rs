@@ -252,14 +252,28 @@ fn main() {
     let forge_root = PathBuf::from(&forge_root);
     let module_base = forge_root.join("Modules");
 
-    // Parse forge.yaml
-    let forge_yaml = forge_root.join("forge.yaml");
-    let config: ForgeConfig = if forge_yaml.exists() {
-        let content = fs::read_to_string(&forge_yaml).unwrap_or_default();
+    // Parse defaults.yaml, overlay config.yaml if present
+    let defaults_yaml = forge_root.join("defaults.yaml");
+    let config_yaml = forge_root.join("config.yaml");
+    let mut config: ForgeConfig = if defaults_yaml.exists() {
+        let content = fs::read_to_string(&defaults_yaml).unwrap_or_default();
         serde_yaml::from_str(&content).unwrap_or_default()
     } else {
         ForgeConfig::default()
     };
+    // config.yaml overrides defaults.yaml (gitignored user override)
+    if config_yaml.exists() {
+        if let Ok(content) = fs::read_to_string(&config_yaml) {
+            if let Ok(local) = serde_yaml::from_str::<ForgeConfig>(&content) {
+                if !local.user.root.is_empty() {
+                    config.user.root = local.user.root;
+                }
+                if !local.modules.is_empty() {
+                    config.modules = local.modules;
+                }
+            }
+        }
+    }
 
     if config.modules.is_empty() {
         process::exit(0);
