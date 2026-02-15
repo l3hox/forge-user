@@ -1,6 +1,6 @@
 ---
 name: Update
-description: Regenerate platform config files from content. This skill should be used when the user asks to update adapters, regenerate configs, rebuild platform files, refresh adapter output, or run "forge update". Reads forge.local.yaml and rebuilds from source content + SYSTEM defaults.
+description: Regenerate platform config files from content. This skill should be used when the user asks to update adapters, regenerate configs, rebuild platform files, refresh adapter output, or run "forge update". Reads config.yaml and rebuilds from source content + SYSTEM defaults.
 version: 0.1.0
 ---
 
@@ -13,18 +13,18 @@ Regenerate platform-specific config files from your content (Identity, Preferenc
 Run the update script via Bash:
 
 ```bash
-# Use forge.local.yaml config
+# Use config.yaml config
 bash Core/bin/forge-update.sh
 
 # Override platform
 bash Core/bin/forge-update.sh --platform cursor
 ```
 
-Requires `forge.local.yaml` to exist (created by `/Init`), unless `--platform` is specified.
+Requires `config.yaml` to exist (created by `/Init`), unless `--platform` is specified.
 
 ## What It Does
 
-1. **Reads `forge.local.yaml`** for platform and content source
+1. **Reads `config.yaml`** for platform and content source
 2. **Resolves content** from external vault, content path, or scaffold templates
 3. **Collects SYSTEM defaults** from `forge-obsidian` and `forge-steering` modules
 4. **Generates platform config** with body + SYSTEM defaults baked in

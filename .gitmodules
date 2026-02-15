@@ -16,6 +16,3 @@
 [submodule "modules/forge-reflect"]
 	path = Modules/forge-reflect
 	url = https://github.com/N4M3Z/forge-reflect.git
-[submodule "Modules/forge-load"]
-	path = Modules/forge-load
-	url = https://github.com/N4M3Z/forge-load.git

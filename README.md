@@ -8,7 +8,7 @@ Forge-core is a framework for maintaining AI session context as plain markdown �
 
 You write identity, preferences, and goals as markdown files. Forge compiles them into CLAUDE.md, .cursorrules, copilot-instructions.md, or AGENTS.md — whatever your coding tool expects.
 
-Modules add behaviour on top: file access control (TLP), daily journaling, session reflection, AI steering rules, Obsidian vault conventions. Skills give the AI operational capabilities it can pull on demand: `/Log`, `/DailyPlan`, `/CreateSkill`, `/Draft`, `/Promote`.
+Modules add behaviour on top: file access control ([TLP](https://en.wikipedia.org/wiki/Traffic_Light_Protocol) — prevents the AI from reading sensitive files), daily journaling, session reflection, AI steering rules, Obsidian vault conventions. Skills give the AI operational capabilities it can pull on demand: `/Log`, `/DailyPlan`, `/CreateSkill`, `/Draft`, `/Promote`.
 
 Everything loads progressively — only ~30 tokens per module at session start, full content on demand.
 
@@ -18,7 +18,7 @@ Everything loads progressively — only ~30 tokens per module at session start, 
 git clone --recursive https://github.com/N4M3Z/forge-core
 cd forge-core
 make deps                              # install Rust toolchain, check for gh
-make install                           # build all binaries, symlink to ~/.local/bin
+make install                           # build all binaries (~3-5 min first time), symlink to ~/.local/bin
 
 # Initialize for your AI coding tool:
 bash Core/bin/forge-init.sh            # auto-detect platform
@@ -53,7 +53,7 @@ description: Greet the user. USE WHEN hello, hi, greet, good morning.
 When triggered, greet the user warmly and ask how you can help today.
 ```
 
-Create the file, restart Claude Code, and type "hello" — the Greet skill activates. For a full skill authoring guide with DCI hooks and the Draft/Promote lifecycle, use `/CreateSkill`.
+Create the file, restart Claude Code, and type "hello" — the Greet skill activates. For a full skill authoring guide with Dynamic Context Injection (executable lines that pull in live data) and the Draft/Promote lifecycle, use `/CreateSkill`.
 
 ## Modules
 
@@ -62,7 +62,7 @@ Create the file, restart Claude Code, and type "hello" — the Greet skill activ
 | [forge-avatar](Modules/forge-avatar/) | Identity | Digital avatar — preferences, goals, self-knowledge |
 | [forge-steering](Modules/forge-steering/) | Behaviour | AI Steering Rules (Statement/Bad/Correct format) |
 | [forge-obsidian](Modules/forge-obsidian/) | Behaviour | Obsidian vault conventions |
-| [forge-tlp](Modules/forge-tlp/) | Behaviour | TLP file access control (Rust) |
+| [forge-tlp](Modules/forge-tlp/) | Behaviour | Traffic Light Protocol — file access control (Rust) |
 | [forge-journals](Modules/forge-journals/) | Behaviour | Journal operations — daily plans, effort logging, timesheets (Rust) |
 | [forge-reflect](Modules/forge-reflect/) | Behaviour | Session reflection + memory enforcement (Rust) |
 | [forge-apple](Modules/forge-apple/) | Platform | Safari tab capture, Calendar + Reminders via ekctl (macOS) |

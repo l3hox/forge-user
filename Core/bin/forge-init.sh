@@ -2,7 +2,7 @@
 # forge-init.sh — Initialize Forge for a platform.
 #
 # Detects the AI coding tool (or accepts --platform), scaffolds content
-# templates, creates forge.local.yaml, and generates platform config.
+# templates, creates config.yaml, and generates platform config.
 #
 # Usage:
 #   bash Core/bin/forge-init.sh                   # auto-detect platform
@@ -34,7 +34,7 @@ while [[ $# -gt 0 ]]; do
       echo "Options:"
       echo "  --platform NAME        Skip auto-detection, use this platform"
       echo "  --external-vault PATH  Use an existing Obsidian vault for content"
-      echo "  --force                Overwrite existing forge.local.yaml"
+      echo "  --force                Overwrite existing config.yaml"
       exit 0
       ;;
     *)
@@ -82,10 +82,10 @@ case "$PLATFORM" in
 esac
 
 # --- Check for existing config ---
-CONFIG_FILE="$FORGE_ROOT/forge.local.yaml"
+CONFIG_FILE="$FORGE_ROOT/config.yaml"
 
 if [[ -f "$CONFIG_FILE" ]] && [[ "$FORCE" != true ]]; then
-  echo "forge.local.yaml already exists. Use --force to overwrite, or run 'forge update' instead."
+  echo "config.yaml already exists. Use --force to overwrite, or run 'forge update' instead."
   exit 1
 fi
 
@@ -135,22 +135,30 @@ else
   echo "  $scaffolded files scaffolded, $skipped already existed (skipped)"
 fi
 
-# --- Create forge.local.yaml ---
-# Resolve content_path relative to FORGE_ROOT
+# --- Create config.yaml ---
+# Resolve content_path and user.root relative to FORGE_ROOT
 rel_content=""
-if [[ -z "$EXTERNAL_VAULT" ]]; then
+user_root=""
+if [[ -n "$EXTERNAL_VAULT" ]]; then
+  user_root="$EXTERNAL_VAULT"
+else
   rel_content="${CONTENT_DIR#$FORGE_ROOT/}"
 fi
 
 cat > "$CONFIG_FILE" <<EOF
-# forge.local.yaml — created by forge init
-# Regenerate configs: bash Core/bin/forge-update.sh
+# config.yaml — local override for defaults.yaml (gitignored)
+# Created by forge init. Regenerate configs: bash Core/bin/forge-update.sh
+
 platform: $PLATFORM
 content_path: "$rel_content"
 external_vault: "$EXTERNAL_VAULT"
+
+# Vault path (overrides defaults.yaml user.root)
+user:
+  root: "$user_root"
 EOF
 
-echo "Created forge.local.yaml (platform: $PLATFORM)"
+echo "Created config.yaml (platform: $PLATFORM)"
 
 # --- Generate platform config ---
 echo ""
@@ -194,6 +202,5 @@ case "$PLATFORM" in
     echo "  1. Edit Orchestration/Identity.md, Preferences.md, Goals.md"
     echo "  2. Run 'bash Core/bin/forge-update.sh' to regenerate"
     echo "  3. Copy Adapters/opencode/AGENTS.md to your project root"
-    echo "  4. Copy Adapters/opencode/forge-plugin.ts for hook integration"
     ;;
 esac

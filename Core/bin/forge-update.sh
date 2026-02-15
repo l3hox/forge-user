@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # forge-update.sh — Regenerate platform configs from content + SYSTEM defaults.
 #
-# Reads forge.local.yaml for platform and content source, then generates
+# Reads config.yaml for platform and content source, then generates
 # the appropriate adapter output in Adapters/.
 #
 # Usage:
-#   bash Core/bin/forge-update.sh              # use forge.local.yaml
+#   bash Core/bin/forge-update.sh              # use config.yaml
 #   bash Core/bin/forge-update.sh --platform X  # override platform
 
 set -euo pipefail
@@ -18,7 +18,7 @@ YAML="$FORGE_ROOT/Core/bin/yaml"
 PLATFORM=""
 CONTENT_PATH=""
 EXTERNAL_VAULT=""
-CONFIG_FILE="$FORGE_ROOT/forge.local.yaml"
+CONFIG_FILE="$FORGE_ROOT/config.yaml"
 
 # --- Parse CLI args ---
 while [[ $# -gt 0 ]]; do
@@ -29,7 +29,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-# --- Read forge.local.yaml ---
+# --- Read config.yaml ---
 if [[ -f "$CONFIG_FILE" ]]; then
   [[ -z "$PLATFORM" ]]      && PLATFORM=$("$YAML" value "$CONFIG_FILE" platform)
   [[ -z "$CONTENT_PATH" ]]   && CONTENT_PATH=$("$YAML" value "$CONFIG_FILE" content_path)
@@ -37,7 +37,7 @@ if [[ -f "$CONFIG_FILE" ]]; then
 fi
 
 if [[ -z "$PLATFORM" ]]; then
-  echo "Error: No platform specified. Run 'forge init' or pass --platform." >&2
+  echo "Error: No platform specified. Run 'bash Core/bin/forge-init.sh' or pass --platform." >&2
   exit 1
 fi
 

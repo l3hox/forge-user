@@ -6,7 +6,7 @@ version: 0.1.0
 
 # Forge Init
 
-Initialize Forge for an AI coding platform. Detects the platform, scaffolds content templates (Identity, Preferences, Goals), creates `forge.local.yaml`, and generates platform-specific config files.
+Initialize Forge for an AI coding platform. Detects the platform, scaffolds content templates (Identity, Preferences, Goals), creates `config.yaml`, and generates platform-specific config files.
 
 ## Usage
 
@@ -39,7 +39,7 @@ bash Core/bin/forge-init.sh --force
 
 1. **Detects platform** from project markers (`.cursor/`, `CLAUDE.md`, etc.)
 2. **Scaffolds content** from `Modules/forge-avatar/scaffold/` into `Orchestration/` (skips existing files)
-3. **Creates `forge.local.yaml`** with platform and content path
+3. **Creates `config.yaml`** with platform and content path
 4. **Generates platform config** by calling `forge-update`
 
 After init, edit the scaffolded files in `Orchestration/` and run `/Update` to regenerate.
