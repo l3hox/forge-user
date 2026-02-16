@@ -47,7 +47,7 @@ Three-layer enforcement: `.claudeignore` hard-blocks RED, `tlp-guard` hook block
 | Level | Read | Edit/Write |
 |-------|------|------------|
 | RED | Blocked — no access | `blind-metadata` (frontmatter only) |
-| AMBER | `safe-read` via Bash | `safe-write edit` or `safe-write write` via Bash |
+| AMBER | `safe-read` via Bash | `safe-write edit`, `safe-write insert`, or `safe-write write` via Bash |
 | GREEN | Open | Open |
 | CLEAR | Open | Open |
 
@@ -58,7 +58,7 @@ CLI tools available via Bash (zero tokens until invoked, prefer over MCP). Modul
 | Tool | Module | Purpose |
 |------|--------|---------|
 | `safe-read` | forge-tlp | Read AMBER files with `#tlp/red` sections stripped and secrets redacted |
-| `safe-write` | forge-tlp | Write/edit AMBER files preserving hidden `#tlp/red` blocks and secrets |
+| `safe-write` | forge-tlp | Write/edit/insert AMBER files preserving hidden `#tlp/red` blocks and secrets |
 | `blind-metadata` | forge-tlp | Edit frontmatter on RED files without reading content |
 | `obsidian-base` | forge-obsidian | Resolve Obsidian Base files (.base) to JSONL |
 | `build-templates` | forge-journals | Merge SYSTEM + USER journal templates |
@@ -87,6 +87,7 @@ Run `make deps && make install` to build all binaries and symlink to `~/.local/b
 make install                  # build all, symlink to ~/.local/bin
 make test                     # all Rust tests
 make check                    # dry-run audit
+make clean                    # remove all build artifacts
 ```
 
 Individual module tests:
@@ -96,11 +97,28 @@ cargo test --manifest-path Core/Cargo.toml                     # yaml, dispatch,
 cargo test --manifest-path Modules/forge-tlp/Cargo.toml        # safe_read, tlp_guard, blind_metadata
 cargo test --manifest-path Modules/forge-journals/Cargo.toml   # build-templates
 cargo test --manifest-path Modules/forge-reflect/Cargo.toml    # config, surface, transcript, prompt
+cargo test --manifest-path Modules/forge-obsidian/Cargo.toml   # obsidian-base
 ```
 
-Adapters in `Adapters/` are generated — never edit directly. Source of truth: `Resources/Avatar/`, `Orchestration/Agents/*.md`. Regenerate with `bash Core/bin/forge-update.sh`.
+Run a single test: `cargo test --manifest-path <path> -- <test_name>`
+
+Code quality: `cargo fmt --manifest-path <path>` + `cargo clippy --manifest-path <path>`. Shell: `set -euo pipefail`, quote variables, `command` prefix for aliased commands (see Shell section).
+
+### Adapter Regeneration
+
+Adapters in `Adapters/` are generated — never edit directly. Source of truth: `Resources/Avatar/`, `Orchestration/Agents/*.md`.
+
+```bash
+bash Core/bin/forge-update.sh                     # regenerate current platform
+bash Core/bin/forge-update.sh --platform all       # all platforms (claude-code, cursor, copilot, opencode, codex)
+bash Core/bin/forge-update.sh --platform opencode  # specific platform
+```
 
 Agent sync: `Hooks/sync-agents.sh` deploys Obsidian agents to `~/.claude/agents/` (reads `claude.name`, `claude.model`, `claude.description`, `claude.tools` from frontmatter).
+
+### Cross-Platform Env
+
+Use `eval "$(bash Core/bin/paths.sh)"` to resolve Forge paths (`FORGE_ROOT`, `FORGE_USER_ROOT`, `SAFE_READ_CMD`, `SAFE_WRITE_CMD`, `JOURNAL_DAILY_PATH`, `BACKLOG_PATH`, memory dirs) consistently across Claude Code, Codex, OpenCode, and standalone shell.
 
 ## Three-Layer Architecture
 
@@ -118,45 +136,7 @@ Identity tells the AI who it's working with. Behaviour modules enforce rules and
 
 `Core/hooks/hooks.json` is the **single entry point** — Claude Code routes all events to the `dispatch` binary, which reads `defaults.yaml` (or `config.yaml` override) and runs each module's hook scripts in order. Module-level `hooks.json` files exist for standalone plugin use (when a module is installed independently, not via forge-core).
 
-### Dispatch flow
-
-```
-Claude Code Event
-       │
-       ▼
-  hooks.json ──► dispatch <EventName>
-       │
-       ├── Resolve forge root (CLAUDE_PLUGIN_ROOT → FORGE_ROOT → exe ancestor)
-       ├── Parse defaults.yaml + config.yaml (user.root → FORGE_USER_ROOT, modules → order)
-       ├── Filter modules (3-tier event check, see below)
-       │
-       ▼  For each matching module:
-  ┌────────────────────────────────────────┐
-  │  bash hooks/<event>.sh                 │
-  │                                        │
-  │  Env: FORGE_ROOT        (project dir)  │
-  │       FORGE_MODULE_ROOT (module dir)   │
-  │       FORGE_LIB         (Core/lib/)    │
-  │       FORGE_USER_ROOT   (vault root)   │
-  │                                        │
-  │  Stdin: JSON payload from Claude Code  │
-  └────────────────────────────────────────┘
-       │
-       ▼  Output mode:
-  Concatenate — all stdout combined (SessionStart, PreCompact)
-  Gate        — first exit(2) blocks, chain stops (PreToolUse, Stop, SubagentStop)
-  Passive     — output discarded (PostToolUse, SessionEnd, Notification)
-```
-
-### 3-tier event check
-
-Determines which modules handle a given event. Higher tiers are authoritative — if present, lower tiers are skipped.
-
-| Tier | Source | Behaviour |
-|------|--------|-----------|
-| 0 | `config.yaml` or `defaults.yaml` `events:` | Authoritative if present. `events: []` disables all hooks. |
-| 1 | `module.yaml` `events:` | Fallback. Declares module's default event set. |
-| 2 | `hooks/<event>.sh` file existence | Last resort. |
+Dispatch passes env vars (`FORGE_ROOT`, `FORGE_MODULE_ROOT`, `FORGE_LIB`, `FORGE_USER_ROOT`) and pipes Claude Code's JSON payload to each module's `hooks/<event>.sh`. Output modes: **concatenate** (SessionStart, PreCompact), **gate** (PreToolUse, Stop — exit 2 blocks), **passive** (PostToolUse, SessionEnd — output discarded).
 
 ### Hook dispatch table
 
@@ -171,9 +151,7 @@ Forge-core dispatches hooks to modules in `defaults.yaml` order:
 | `forge-journals` | PreToolUse (Skill) | Journal conventions (backlog, effort logging, templates) |
 | `forge-reflect` | SessionStart, Stop, PreCompact | Surface digest (daily briefing data + Hook.md instruction), reflection enforcement |
 
-### Hook.md Convention
-
-A skill can include a `Hook.md` file alongside its `SKILL.md`. This provides an AI instruction that the hook script appends to the binary's output. Keeps prompts as editable markdown, separate from compiled code and YAML config.
+See [Architecture.md](Core/docs/Architecture.md) for dispatch flow diagram, 3-tier event check, Hook.md convention, and DCI (Dynamic Context Injection) details.
 
 ## Shared Configuration
 
@@ -193,22 +171,7 @@ shared:
     ideas: Orchestration/Memory/Ideas
 ```
 
-### Config precedence (highest wins)
-
-```
-1. Module config.yaml      gitignored user override — value ≠ compiled default, never overwritten
-2. defaults.yaml shared:   project-level source of truth — applied via apply_shared()
-3. Module defaults.yaml    module-shipped defaults — identical to compiled defaults for shared fields
-4. Compiled Default impl   last resort — no files needed
-```
-
-Modules call `forge_core::project::ProjectConfig::load()` in their `Config::load()`, then `apply_shared()` overlays `defaults.yaml` values onto fields still at compiled defaults. A `config.yaml` override changes the value away from default, so `apply_shared()` skips it.
-
-### Config discovery
-
-`find_forge_root()` locates `defaults.yaml`: `FORGE_ROOT` env → `CLAUDE_PROJECT_ROOT` env → cwd. If `config.yaml` exists alongside it, its content is used instead (local override). Rust binaries work via dispatch (env set), as Claude Code plugins (`CLAUDE_PROJECT_ROOT` automatic), or standalone CLI (cwd). User root resolves via: `FORGE_USER_ROOT` env → `user.root` field → cwd fallback.
-
-When modifying module config structs, ensure shared fields appear in both the compiled `Default` impl and `defaults.yaml` (for standalone use), and are wired through `apply_shared()`.
+Config precedence (highest wins): module `config.yaml` (gitignored override) > `defaults.yaml shared:` > module `defaults.yaml` > compiled Default impl. When modifying module config structs, ensure shared fields appear in both the compiled `Default` impl and `defaults.yaml`, and are wired through `apply_shared()`. See [Architecture.md](Core/docs/Architecture.md#shared-configuration) for the full config discovery chain and merge mechanics.
 
 ## Rules
 
