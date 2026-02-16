@@ -11,6 +11,7 @@ user:
 shared:
   commands:
     safe_read: Modules/forge-tlp/bin/safe-read
+    safe_write: Modules/forge-tlp/bin/safe-write
   journal:
     daily: Resources/Journals/Daily/YYYY/MM/YYYY-MM-DD.md
   backlog: Orchestration/Backlog.md
@@ -32,3 +33,4 @@ modules:
   - forge-microsoft   # Platform — M365 email, Teams, SharePoint via m365 CLI
   - forge-google      # Platform — Google Workspace (placeholder)
   - forge-proton      # Platform — Proton Mail via himalaya (placeholder)
+  - forge-images      # Skills — image processing (RasterToVector)

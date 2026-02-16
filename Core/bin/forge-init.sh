@@ -29,7 +29,7 @@ while [[ $# -gt 0 ]]; do
     -h|--help)
       echo "Usage: forge-init [--platform NAME] [--external-vault PATH] [--force]"
       echo ""
-      echo "Platforms: claude-code, cursor, copilot, opencode"
+      echo "Platforms: claude-code, cursor, copilot, opencode, codex"
       echo ""
       echo "Options:"
       echo "  --platform NAME        Skip auto-detection, use this platform"
@@ -53,6 +53,8 @@ detect_platform() {
     echo "copilot"
   elif [[ -f "$FORGE_ROOT/opencode.json" ]]; then
     echo "opencode"
+  elif [[ -d "$FORGE_ROOT/.codex" ]]; then
+    echo "codex"
   elif [[ -d "$FORGE_ROOT/.claude" ]] || [[ -f "$FORGE_ROOT/CLAUDE.md" ]]; then
     echo "claude-code"
   else
@@ -66,7 +68,7 @@ if [[ -z "$PLATFORM" ]]; then
     echo "Detected platform: $PLATFORM"
   else
     echo "Could not auto-detect platform."
-    echo "Supported platforms: claude-code, cursor, copilot, opencode"
+    echo "Supported platforms: claude-code, cursor, copilot, opencode, codex"
     echo "Run with --platform NAME to specify."
     exit 1
   fi
@@ -74,9 +76,9 @@ fi
 
 # Validate platform
 case "$PLATFORM" in
-  claude-code|cursor|copilot|opencode) ;;
+  claude-code|cursor|copilot|opencode|codex) ;;
   *)
-    echo "Error: Unknown platform '$PLATFORM'. Supported: claude-code, cursor, copilot, opencode" >&2
+    echo "Error: Unknown platform '$PLATFORM'. Supported: claude-code, cursor, copilot, opencode, codex" >&2
     exit 1
     ;;
 esac
@@ -202,5 +204,13 @@ case "$PLATFORM" in
     echo "  1. Edit Orchestration/Identity.md, Preferences.md, Goals.md"
     echo "  2. Run 'bash Core/bin/forge-update.sh' to regenerate"
     echo "  3. Copy Adapters/opencode/AGENTS.md to your project root"
+    ;;
+  codex)
+    echo "Generated: Adapters/codex/AGENTS.md"
+    echo ""
+    echo "Next steps:"
+    echo "  1. Edit Orchestration/Identity.md, Preferences.md, Goals.md"
+    echo "  2. Run 'bash Core/bin/forge-update.sh' to regenerate"
+    echo "  3. Restart Codex to pick up \$CODEX_HOME/skills updates (default: ~/.codex/skills)"
     ;;
 esac
