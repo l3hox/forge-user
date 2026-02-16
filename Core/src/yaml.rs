@@ -96,9 +96,8 @@ pub fn find_forge_root() -> Option<(PathBuf, String)> {
             // config.yaml overrides defaults.yaml (same pattern as modules)
             let config = candidate.join("config.yaml");
             let content = if config.exists() {
-                fs::read_to_string(&config).unwrap_or_else(|_| {
-                    fs::read_to_string(&defaults).unwrap_or_default()
-                })
+                fs::read_to_string(&config)
+                    .unwrap_or_else(|_| fs::read_to_string(&defaults).unwrap_or_default())
             } else {
                 fs::read_to_string(&defaults).unwrap_or_default()
             };

@@ -113,7 +113,10 @@ mod tests {
             config.journal.daily,
             "Resources/Journals/Daily/YYYY/MM/YYYY-MM-DD.md"
         );
-        assert_eq!(config.memory.imperatives, "Orchestration/Memory/Imperatives");
+        assert_eq!(
+            config.memory.imperatives,
+            "Orchestration/Memory/Imperatives"
+        );
         assert_eq!(config.memory.insights, "Orchestration/Memory/Insights");
         assert_eq!(config.memory.ideas, "Orchestration/Memory/Ideas");
     }

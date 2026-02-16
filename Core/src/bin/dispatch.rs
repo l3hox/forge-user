@@ -12,6 +12,7 @@ use serde::Deserialize;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::time::{Duration, SystemTime};
 use std::{env, fs, io, process};
 
 // -- Config types --
@@ -288,10 +289,7 @@ fn skill_load(args: &[String]) {
     }
 
     let config = load_forge_config(&forge_root);
-    let user_root = forge_core::yaml::user_root(
-        &forge_root.to_string_lossy(),
-        &config.user.root,
-    );
+    let user_root = forge_core::yaml::user_root(&forge_root.to_string_lossy(), &config.user.root);
 
     let status = Command::new("bash")
         .arg(&hook_script)
@@ -307,6 +305,47 @@ fn skill_load(args: &[String]) {
         Ok(s) => process::exit(s.code().unwrap_or(1)),
         Err(_) => process::exit(1),
     }
+}
+
+// -- Core hooks --
+
+/// Surface blocked commands from safety-net audit logs (last 24h).
+///
+/// Reads `~/.cc-safety-net/logs/`, filters files by modification time,
+/// parses JSONL entries, and formats a summary section.
+fn core_audit_section() -> Option<String> {
+    let log_dir = home_dir()?.join(".cc-safety-net/logs");
+    if !log_dir.is_dir() {
+        return None;
+    }
+
+    let cutoff = SystemTime::now() - Duration::from_secs(24 * 3600);
+    let mut all_content = String::new();
+
+    let entries = fs::read_dir(&log_dir).ok()?;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().is_none_or(|e| e != "jsonl") {
+            continue;
+        }
+        let modified = fs::metadata(&path).ok()?.modified().ok()?;
+        if modified > cutoff {
+            if let Ok(content) = fs::read_to_string(&path) {
+                all_content.push_str(&content);
+                if !content.ends_with('\n') {
+                    all_content.push('\n');
+                }
+            }
+        }
+    }
+
+    let entries = forge_core::audit::parse_entries(&all_content);
+    forge_core::audit::format_blocked_commands(&entries, 5)
+}
+
+/// Resolve home directory from `$HOME`.
+fn home_dir() -> Option<PathBuf> {
+    env::var("HOME").ok().map(PathBuf::from)
 }
 
 // -- Main --
@@ -360,12 +399,16 @@ fn main() {
     }
 
     // Resolve FORGE_USER_ROOT
-    let user_root = forge_core::yaml::user_root(
-        &forge_root.to_string_lossy(),
-        &config.user.root,
-    );
+    let user_root = forge_core::yaml::user_root(&forge_root.to_string_lossy(), &config.user.root);
 
     let output_mode = event_to_output_mode(event);
+
+    // Core-level hooks (run before module hooks)
+    if event == "SessionStart" {
+        if let Some(audit_output) = core_audit_section() {
+            print!("{audit_output}");
+        }
+    }
 
     // Read stdin once
     let mut stdin_data = String::new();
@@ -455,7 +498,11 @@ mod tests {
         fs::create_dir_all(&hooks_dir).unwrap();
         fs::write(hooks_dir.join("session-start.sh"), "#!/bin/bash\n").unwrap();
 
-        assert!(module_handles_event(dir.path(), "session-start.sh", "SessionStart"));
+        assert!(module_handles_event(
+            dir.path(),
+            "session-start.sh",
+            "SessionStart"
+        ));
         assert!(!module_handles_event(dir.path(), "stop.sh", "Stop"));
     }
 
@@ -487,7 +534,11 @@ mod tests {
         )
         .unwrap();
 
-        assert!(module_handles_event(dir.path(), "session-start.sh", "SessionStart"));
+        assert!(module_handles_event(
+            dir.path(),
+            "session-start.sh",
+            "SessionStart"
+        ));
         assert!(module_handles_event(dir.path(), "stop.sh", "Stop"));
         assert!(!module_handles_event(
             dir.path(),

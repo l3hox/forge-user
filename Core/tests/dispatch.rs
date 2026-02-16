@@ -47,7 +47,11 @@ fn skill_load_missing_module() {
 #[test]
 fn skill_load_runs_hook() {
     let dir = tempdir().unwrap();
-    setup_module(dir.path(), "test-mod", "#!/bin/bash\necho 'INJECTED CONTEXT'\n");
+    setup_module(
+        dir.path(),
+        "test-mod",
+        "#!/bin/bash\necho 'INJECTED CONTEXT'\n",
+    );
 
     dispatch()
         .args(["skill-load", "test-mod"])
