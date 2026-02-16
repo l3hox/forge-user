@@ -3,7 +3,7 @@
 #
 # Reads config.yaml for platform, then runs Adapters/{platform}/install.sh.
 # Each adapter owns its own generation logic; shared functions live in
-# Core/lib/adapter-common.sh.
+# Core/bin/adapter-common.sh.
 #
 # Usage:
 #   bash Core/bin/forge-update.sh              # use config.yaml platform

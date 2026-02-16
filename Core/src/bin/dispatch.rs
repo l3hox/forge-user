@@ -223,23 +223,11 @@ fn collect_hook_prompts(handlers: &[&String], module_base: &Path) -> String {
     combined
 }
 
-// -- Main --
+// -- Shared helpers --
 
-fn main() {
-    let args: Vec<String> = env::args().collect();
-    if args.len() < 2 {
-        eprintln!("Usage: dispatch <EventName> [--prompt]");
-        process::exit(1);
-    }
-    let event = &args[1];
-    let prompt_mode = args.get(2).map_or(false, |a| a == "--prompt");
-
-    let Some(hook_file) = event_to_hook_file(event) else {
-        process::exit(0)
-    };
-
-    // Resolve forge root
-    let forge_root = env::var("CLAUDE_PLUGIN_ROOT")
+/// Resolve the forge root directory from environment or exe path.
+fn resolve_forge_root() -> PathBuf {
+    let root = env::var("CLAUDE_PLUGIN_ROOT")
         .or_else(|_| env::var("FORGE_ROOT"))
         .unwrap_or_else(|_| {
             let exe = env::current_exe().unwrap_or_default();
@@ -249,10 +237,11 @@ fn main() {
                 .to_string_lossy()
                 .into_owned()
         });
-    let forge_root = PathBuf::from(&forge_root);
-    let module_base = forge_root.join("Modules");
+    PathBuf::from(root)
+}
 
-    // Parse defaults.yaml, overlay config.yaml if present
+/// Load forge config (defaults.yaml + config.yaml overlay).
+fn load_forge_config(forge_root: &Path) -> ForgeConfig {
     let defaults_yaml = forge_root.join("defaults.yaml");
     let config_yaml = forge_root.join("config.yaml");
     let mut config: ForgeConfig = if defaults_yaml.exists() {
@@ -261,7 +250,6 @@ fn main() {
     } else {
         ForgeConfig::default()
     };
-    // config.yaml overrides defaults.yaml (gitignored user override)
     if config_yaml.exists() {
         if let Ok(content) = fs::read_to_string(&config_yaml) {
             if let Ok(local) = serde_yaml::from_str::<ForgeConfig>(&content) {
@@ -274,6 +262,78 @@ fn main() {
             }
         }
     }
+    config
+}
+
+// -- Subcommand: skill-load --
+
+/// Execute a module's skill-load.sh hook.
+///
+/// Usage: `dispatch skill-load <module-name>`
+///
+/// Resolves the module directory, runs `hooks/skill-load.sh` with
+/// the standard forge env vars. Exits silently if the hook doesn't exist.
+fn skill_load(args: &[String]) {
+    let Some(module_name) = args.get(2) else {
+        eprintln!("Usage: dispatch skill-load <module-name>");
+        process::exit(1);
+    };
+
+    let forge_root = resolve_forge_root();
+    let module_dir = forge_root.join("Modules").join(module_name);
+    let hook_script = module_dir.join("hooks").join("skill-load.sh");
+
+    if !hook_script.exists() {
+        process::exit(0);
+    }
+
+    let config = load_forge_config(&forge_root);
+    let user_root = forge_core::yaml::user_root(
+        &forge_root.to_string_lossy(),
+        &config.user.root,
+    );
+
+    let status = Command::new("bash")
+        .arg(&hook_script)
+        .env("FORGE_ROOT", &forge_root)
+        .env("FORGE_MODULE_ROOT", &module_dir)
+        .env("FORGE_LIB", forge_root.join("Core/lib"))
+        .env("FORGE_USER_ROOT", &user_root)
+        .stdout(Stdio::inherit())
+        .stderr(Stdio::null())
+        .status();
+
+    match status {
+        Ok(s) => process::exit(s.code().unwrap_or(1)),
+        Err(_) => process::exit(1),
+    }
+}
+
+// -- Main --
+
+fn main() {
+    let args: Vec<String> = env::args().collect();
+    if args.len() < 2 {
+        eprintln!("Usage: dispatch <EventName|skill-load> [args...]");
+        process::exit(1);
+    }
+
+    // Subcommand: skill-load <module>
+    if args[1] == "skill-load" {
+        skill_load(&args);
+        return;
+    }
+
+    let event = &args[1];
+    let prompt_mode = args.get(2).is_some_and(|a| a == "--prompt");
+
+    let Some(hook_file) = event_to_hook_file(event) else {
+        process::exit(0)
+    };
+
+    let forge_root = resolve_forge_root();
+    let module_base = forge_root.join("Modules");
+    let config = load_forge_config(&forge_root);
 
     if config.modules.is_empty() {
         process::exit(0);

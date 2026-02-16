@@ -6,7 +6,7 @@
 set -euo pipefail
 
 FORGE_ROOT="${FORGE_ROOT:?install.sh: FORGE_ROOT must be set}"
-source "$FORGE_ROOT/Core/lib/adapter-common.sh"
+source "$FORGE_ROOT/Core/bin/adapter-common.sh"
 
 ADAPTER_DIR="$FORGE_ROOT/Adapters/copilot"
 CONTENT_DIR="$(resolve_content_dir)"

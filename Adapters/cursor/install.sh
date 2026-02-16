@@ -7,7 +7,7 @@
 set -euo pipefail
 
 FORGE_ROOT="${FORGE_ROOT:?install.sh: FORGE_ROOT must be set}"
-source "$FORGE_ROOT/Core/lib/adapter-common.sh"
+source "$FORGE_ROOT/Core/bin/adapter-common.sh"
 
 CONTENT_DIR="$(resolve_content_dir)"
 RULES_DIR="$FORGE_ROOT/Adapters/cursor/rules"

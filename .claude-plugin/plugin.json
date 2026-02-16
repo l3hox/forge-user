@@ -11,11 +11,13 @@
     "./Core/skills",
     "./Modules/forge-obsidian/skills",
     "./Modules/forge-steering/skills",
+    "./Vaults/Personal/Orchestration/Skills",
     "./Modules/forge-avatar/skills",
     "./Modules/forge-tlp/skills",
     "./Modules/forge-journals/skills",
     "./Modules/forge-reflect/skills",
     "./Modules/forge-apple/skills",
-    "./Modules/forge-images/skills"
+    "./Modules/forge-images/skills",
+    "./Modules/forge-council/skills"
   ]
 }

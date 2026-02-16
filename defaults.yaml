@@ -19,6 +19,9 @@ shared:
     imperatives: Orchestration/Memory/Imperatives
     insights: Orchestration/Memory/Insights
     ideas: Orchestration/Memory/Ideas
+  promote:
+    steering: Orchestration/Steering
+    archive: Archives/Memory
 
 # Order matters: modules execute in listed order per hook event.
 # Each entry is a directory under Modules/.
@@ -34,3 +37,4 @@ modules:
   - forge-google      # Platform — Google Workspace (placeholder)
   - forge-proton      # Platform — Proton Mail via himalaya (placeholder)
   - forge-images      # Skills — image processing (RasterToVector)
+  - forge-council     # Skills — multi-agent council orchestration

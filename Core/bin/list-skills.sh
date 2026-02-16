@@ -6,7 +6,7 @@ FORGE_ROOT="${FORGE_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
 export FORGE_ROOT
 
 # Source common functions
-source "$FORGE_ROOT/Core/lib/adapter-common.sh"
+source "$FORGE_ROOT/Core/bin/adapter-common.sh"
 
 total=0
 declare -A seen_skills # deduplicate by name

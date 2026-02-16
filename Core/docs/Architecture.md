@@ -151,13 +151,14 @@ description: Vault conventions. USE WHEN working with Obsidian vault files.
 - Use [[wikilinks]] liberally
 - Tags are reserved for system/structural use only
 
-!`"${CLAUDE_PLUGIN_ROOT}/hooks/skill-load.sh" 2>/dev/null`
-!`"${CLAUDE_PLUGIN_ROOT}/Modules/forge-obsidian/hooks/skill-load.sh" 2>/dev/null`
+!`dispatch skill-load forge-obsidian`
 ```
 
 Lines starting with `` !` `` are executed by Claude Code at skill-load time. Their stdout is injected inline into the skill content. This is how skills pull in dynamic content without hardcoding it.
 
-**Two paths for standalone vs orchestrated mode**: Each SKILL.md has two DCI lines — one for when the module is the plugin root (standalone), one for when forge-core is the plugin root (orchestrated via `plugin.json`). The `2>/dev/null` ensures the non-matching path fails silently.
+**Single command**: `dispatch skill-load <module>` is a compiled binary in PATH (after `make install`). It resolves the module and runs its `hooks/skill-load.sh` with proper env vars. If dispatch isn't installed yet, the DCI line fails silently and the skill loads without injected context.
+
+**DCI lines must NOT use `${}` variable expansion.** Claude Code's permission system checks the unexpanded command string against allowed patterns — `${}` variables can't match literal allowed paths and will be blocked. Use `dispatch skill-load <module>` (fixed binary name, no variables) instead. This constraint is enforced by the `dci_lint` test in `Core/tests/`.
 
 ### skill-load.sh
 

@@ -6,7 +6,7 @@ FORGE_ROOT="$(builtin cd "$(dirname "$0")/../.." && pwd)"
 export FORGE_ROOT
 
 # Source common functions
-source "$FORGE_ROOT/Core/lib/adapter-common.sh"
+source "$FORGE_ROOT/Core/bin/adapter-common.sh"
 
 # --- Assemble Skills ---
 GEMINI_SKILLS_DIR="$FORGE_ROOT/.gemini/skills"
