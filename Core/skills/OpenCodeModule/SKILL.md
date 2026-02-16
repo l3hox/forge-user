@@ -51,8 +51,12 @@ Search for hardcoded `CLAUDE_PLUGIN_ROOT` without `FORGE_MODULE_ROOT` fallback.
 - Hook scripts must export `FORGE_MODULE_ROOT`, not `CLAUDE_PLUGIN_ROOT`.
 
 **Skills** (`skills/*/SKILL.md`):
-- DCI lines must use: `${FORGE_MODULE_ROOT:-${CLAUDE_PLUGIN_ROOT:-.}}`
-- Inline bash snippets must use `FORGE_MODULE_ROOT` with `CLAUDE_PLUGIN_ROOT` fallback.
+- DCI lines must use: `dispatch skill-load <module>`
+- Inline bash snippets must NOT use `${}` variable expansion (blocked by Claude Code's permission system). Use hardcoded relative paths with fallback:
+  ```bash
+  MODULE="Modules/<module-name>"
+  [ -d "$MODULE" ] || MODULE="."
+  ```
 
 ### Step 3: Check skill portability
 

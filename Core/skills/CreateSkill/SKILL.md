@@ -91,7 +91,7 @@ When a skill wraps a CLI tool (Rust binary, shell script), include:
 Skills can execute shell commands on load using `!` backtick lines at the end of SKILL.md:
 
 ```markdown
-!`"${CLAUDE_PLUGIN_ROOT}/hooks/skill-load.sh" 2>/dev/null`
+!`dispatch skill-load forge-reflect`
 ```
 
 These run when the skill is invoked. Use for loading additional context, checking prerequisites, or initializing state.

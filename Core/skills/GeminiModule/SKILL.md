@@ -20,7 +20,14 @@ export FORGE_MODULE_ROOT="$MODULE_ROOT"
 
 **In SKILL.md (DCI calls):**
 ```bash
-MODULE="${FORGE_MODULE_ROOT:-${CLAUDE_PLUGIN_ROOT:-.}}"
+dispatch skill-load <module>
+```
+
+**In SKILL.md (body bash snippets):**
+Do NOT use `${}` variable expansion — Claude Code's permission system blocks it. Use hardcoded relative paths:
+```bash
+MODULE="Modules/<module-name>"
+[ -d "$MODULE" ] || MODULE="."
 ```
 
 ### 2. Robust Binary Interface
