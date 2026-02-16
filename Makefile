@@ -122,6 +122,18 @@ check:
 	@for m in forge-obsidian forge-steering forge-avatar forge-tlp forge-journals forge-reflect; do \
 	  test -f $(MODULES)/$$m/module.yaml && echo "  ok $$m" || echo "  MISSING $$m"; \
 	done
+	@echo "=== Skill Discovery ==="
+	@skills_line="$$(bash $(CORE)/bin/list-skills.sh 2>/dev/null | tail -1 || true)"; \
+	if echo "$$skills_line" | grep -Eq '^[0-9]+ skills discovered$$'; then \
+	  count="$$(echo "$$skills_line" | awk '{print $$1}')"; \
+	  if [ "$$count" -gt 0 ]; then \
+	    echo "  ok $$skills_line"; \
+	  else \
+	    echo "  FAIL no skills discovered (run: bash Core/bin/forge-update.sh --platform all)"; \
+	  fi; \
+	else \
+	  echo "  FAIL list-skills unavailable (run: bash Core/bin/forge-update.sh --platform all)"; \
+	fi
 	@echo "=== Platform Modules ==="
 	@for m in forge-apple forge-microsoft forge-google forge-proton; do \
 	  if test -f $(MODULES)/$$m/module.yaml; then \

@@ -22,3 +22,5 @@ Vaults/*
 /config.yaml
 .claude/
 .opencode/
+.codex/
+.gemini/

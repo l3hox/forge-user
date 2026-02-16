@@ -2,7 +2,7 @@
 
 Write your AI context once. Generate configs for any coding tool.
 
-Forge-core is a framework for maintaining AI session context as plain markdown — editable in Obsidian, version-controlled in Git, and compiled into platform-specific configs for Claude Code, Cursor, Copilot, OpenCode, or whatever ships next.
+Forge-core is a framework for maintaining AI session context as plain markdown — editable in Obsidian, version-controlled in Git, and compiled into platform-specific configs for Claude Code, Cursor, Copilot, OpenCode, Codex, or whatever ships next.
 
 ## What It Does
 
@@ -11,6 +11,8 @@ You write identity, preferences, and goals as markdown files. Forge compiles the
 Modules add behaviour on top: file access control ([TLP](https://en.wikipedia.org/wiki/Traffic_Light_Protocol) — prevents the AI from reading sensitive files), daily journaling, session reflection, AI steering rules, Obsidian vault conventions. Skills give the AI operational capabilities it can pull on demand: `/Log`, `/DailyPlan`, `/CreateSkill`, `/Draft`, `/Promote`.
 
 Everything loads progressively — only ~30 tokens per module at session start, full content on demand.
+
+> `CLAUDE.md` and `AGENTS.md` are generated outputs — do not edit directly. Modify your content in `Orchestration/` and run `forge-update.sh` to regenerate.
 
 ## Quickstart
 

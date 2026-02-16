@@ -61,6 +61,18 @@ test -f .claude-plugin/plugin.json && echo "plugin.json present"
 python3 -c "import json; d=json.load(open('.claude-plugin/plugin.json')); print('\n'.join(d.get('skills',[])))"
 ```
 
+## Codex/OpenCode discovery
+
+```bash
+bash Core/bin/forge-update.sh --platform opencode
+bash Core/bin/forge-update.sh --platform codex
+test -f AGENTS.md && echo "AGENTS.md present"
+test -d .opencode/skills && echo ".opencode/skills present"
+test -d ~/.codex/skills && echo "~/.codex/skills present"
+bash Core/bin/list-skills.sh | tail -1
+# Expected: "N skills discovered" where N > 0
+```
+
 ## Module tests
 
 ```bash
@@ -78,4 +90,6 @@ cargo test --manifest-path Modules/forge-obsidian/Cargo.toml  # base, eval, note
 - All 10 binaries in PATH via `~/.local/bin`
 - Hook dispatch emits SessionStart context
 - `plugin.json` lists skill directories for all active modules
+- `AGENTS.md`, `.opencode/skills/`, and `~/.codex/skills/` exist for Codex/OpenCode workflows
+- `list-skills.sh` reports a positive discovered skill count
 - All Rust test suites pass (200+ tests across 5 modules)

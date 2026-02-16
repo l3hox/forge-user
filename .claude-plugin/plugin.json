@@ -15,6 +15,7 @@
     "./Modules/forge-tlp/skills",
     "./Modules/forge-journals/skills",
     "./Modules/forge-reflect/skills",
-    "./Modules/forge-apple/skills"
+    "./Modules/forge-apple/skills",
+    "./Modules/forge-images/skills"
   ]
 }

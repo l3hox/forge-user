@@ -68,7 +68,7 @@ make test
 
 See [VERIFY.md](VERIFY.md) for the full post-installation checklist.
 
-#### Step 4: Configure Claude Code
+#### Step 4: Configure Your AI Tool
 
 Forge auto-discovers via `.claude-plugin/plugin.json` at the project root. When Claude Code opens a session in this directory, hooks fire automatically.
 
@@ -76,6 +76,50 @@ For use as a standalone plugin from another project:
 ```bash
 claude plugin install https://github.com/N4M3Z/forge-core.git
 ```
+
+For Codex/OpenCode-style `AGENTS.md` workflows, generate adapter outputs and skills:
+```bash
+bash Core/bin/forge-update.sh --platform opencode
+bash Core/bin/forge-update.sh --platform codex
+```
+
+Or regenerate all adapter outputs at once (recommended after module/skill changes):
+```bash
+bash Core/bin/forge-update.sh --platform all
+```
+
+This writes:
+- `AGENTS.md` at the project root
+- `.opencode/skills/*/SKILL.md` symlinks
+- `$CODEX_HOME/skills/*/SKILL.md` copied files (Codex; default `~/.codex/skills`)
+
+Codex location note:
+- By default, Codex uses `~/.codex`.
+- To use a project-local directory, set `CODEX_HOME` when running both update and Codex, for example:
+```bash
+export CODEX_HOME="$PWD/.codex"
+bash Core/bin/forge-update.sh --platform codex
+```
+
+### Cross-Platform Env Contract
+
+Use `Core/bin/paths.sh` to resolve Forge paths consistently across Claude Code, Codex, OpenCode, and standalone shell usage:
+
+```bash
+eval "$(bash Core/bin/paths.sh)"
+```
+
+This exports:
+- `FORGE_ROOT`
+- `FORGE_USER_ROOT`
+- `FORGE_PLUGIN_ROOT` (neutral plugin-root alias; falls back to `CLAUDE_PLUGIN_ROOT` when present)
+- `CLAUDE_PLUGIN_ROOT` (compatibility alias to `FORGE_PLUGIN_ROOT` for existing skills)
+- `SAFE_READ_CMD`
+- `SAFE_WRITE_CMD`
+- `safe_read_command` / `safe_write_command` (compatibility aliases)
+- `MEMORY_IMPERATIVES`, `MEMORY_INSIGHTS`, `MEMORY_IDEAS`
+- `JOURNAL_DAILY_PATTERN`, `JOURNAL_DAILY_PATH`
+- `BACKLOG_PATH`
 
 ### What Gets Installed
 
@@ -125,10 +169,11 @@ This means any module can be installed independently as a Claude Code plugin wit
 ### Post-Installation
 
 1. **Restart Claude Code** to activate hooks
-2. **Check hook output** — SessionStart should emit context from forge-obsidian, forge-steering, forge-avatar
-3. **Test TLP** — Try reading a file in a TLP-governed vault; forge-tlp should gate access
-4. **Configure modules** — Create `config.yaml` in any module to override `defaults.yaml`
-5. **Module-specific setup** — See each module's `INSTALL.md` for dependencies and configuration
+2. **Restart your AI tool session** after running `forge-update` (Claude Code, Codex/OpenCode, etc.)
+3. **Check hook output** — SessionStart should emit context from forge-obsidian, forge-steering, forge-avatar
+4. **Test TLP** — Try reading a file in a TLP-governed vault; forge-tlp should gate access
+5. **Configure modules** — Create `config.yaml` in any module to override `defaults.yaml`
+6. **Module-specific setup** — See each module's `INSTALL.md` for dependencies and configuration
 
 ---
 
