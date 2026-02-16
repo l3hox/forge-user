@@ -1,8 +1,0 @@
-{
-  "name": "forge-proton",
-  "version": "0.1.0",
-  "description": "Proton suite integration — Proton Mail via himalaya IMAP, Proton Calendar, Proton Drive (placeholder).",
-  "author": { "name": "Martin Zeman" },
-  "hooks": "./hooks/hooks.json",
-  "skills": ["./skills"]
-}

@@ -22,3 +22,21 @@
 [submodule "Modules/forge-images"]
 	path = Modules/forge-images
 	url = https://github.com/N4M3Z/forge-images.git
+[submodule "Modules/forge-google"]
+	path = Modules/forge-google
+	url = https://github.com/N4M3Z/forge-google.git
+[submodule "Modules/forge-microsoft"]
+	path = Modules/forge-microsoft
+	url = https://github.com/N4M3Z/forge-microsoft.git
+[submodule "Modules/forge-proton"]
+	path = Modules/forge-proton
+	url = https://github.com/N4M3Z/forge-proton.git
+[submodule "Modules/forge-council"]
+	path = Modules/forge-council
+	url = https://github.com/N4M3Z/forge-council.git
+[submodule "Modules/forge-module"]
+	path = Modules/forge-module
+	url = https://github.com/N4M3Z/forge-module.git
+[submodule "Core/lib"]
+	path = Core/lib
+	url = https://github.com/N4M3Z/forge-lib.git
