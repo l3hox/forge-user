@@ -45,7 +45,9 @@ This is a list of all skills the forge system has discovered. You can use them b
 $SKILLS_LIST"
 
 # --- Build GEMINI.md ---
-cat > "$GEMINI_MD" <<EOF
+# Only generate the main context file during initialization (forge-init.sh)
+if [[ "${FORGE_INIT:-false}" == "true" ]]; then
+  cat > "$GEMINI_MD" <<EOF
 $HEADER
 
 # Gemini System Instructions
@@ -70,5 +72,7 @@ $SYSTEM
 
 $SKILLS_SECTION
 EOF
-
-echo "Generated GEMINI.md"
+  echo "Generated GEMINI.md"
+else
+  echo "Skipping GEMINI.md (only updated via forge-init.sh)"
+fi
