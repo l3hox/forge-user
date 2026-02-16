@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
-# Codex adapter — generates AGENTS.md and syncs Forge skills into ~/.codex/skills.
+# Codex adapter — syncs Forge skills into ~/.codex/skills.
 #
 # Called by forge-update.sh. Sources adapter-common.sh for shared functions.
-# Discovers skills, creates ~/.codex/skills/<lowercase-hyphen>/SKILL.md symlinks,
-# and generates AGENTS.md at project root.
+# Discovers skills and creates ~/.codex/skills/<lowercase-hyphen>/SKILL.md symlinks.
 
 set -euo pipefail
 
@@ -11,9 +10,6 @@ FORGE_ROOT="${FORGE_ROOT:?install.sh: FORGE_ROOT must be set}"
 source "$FORGE_ROOT/Core/lib/adapter-common.sh"
 
 ADAPTER_DIR="$FORGE_ROOT/Adapters/codex"
-CONTENT_DIR="$(resolve_content_dir)"
-BODY="$(assemble_body "$CONTENT_DIR")"
-SYSTEM="$(collect_system_defaults)"
 
 # --- PascalCase to lowercase-hyphenated ---
 # DailyPlan -> daily-plan, ObsidianConventions -> obsidian-conventions
@@ -33,8 +29,6 @@ CODEX_SKILLS_DIR="$CODEX_HOME/skills"
 MANAGED_MARKER=".forge-source"
 mkdir -p "$CODEX_SKILLS_DIR"
 
-skill_count=0
-skill_catalog=""
 installed_count=0
 skipped_count=0
 
@@ -54,6 +48,11 @@ while IFS=$'\t' read -r rel_dir skill_name; do
   mkdir -p "$target_dir"
   printf '%s\n' "$FORGE_ROOT" > "$target_dir/$MANAGED_MARKER"
 
+  # Remove managed symlinks so deleted source companions do not leave stale links.
+  while IFS= read -r existing_link; do
+    command rm -f "$existing_link"
+  done < <(find "$target_dir" -mindepth 1 -maxdepth 1 -type l)
+
   # Symlink SKILL.md and companion files from source skill directory.
   local_rel=$(python3 -c "import os.path; print(os.path.relpath('$source_skill', '$target_dir'))")
   ln -sf "$local_rel" "$target_dir/SKILL.md"
@@ -65,45 +64,24 @@ while IFS=$'\t' read -r rel_dir skill_name; do
     ln -sf "$comp_rel" "$target_dir/$(basename "$companion")"
   done
 
-  desc=$(awk '/^---$/{if(n++)exit;next} n && /^description:/{sub(/^description:[[:space:]]*/, ""); gsub(/^["'"'"']|["'"'"']$/, ""); print; exit}' "$source_skill")
-  if [ ${#desc} -gt 80 ]; then
-    desc="${desc:0:77}..."
-  fi
-  skill_catalog+="| \`$codex_name\` | $desc |"$'\n'
-  skill_count=$((skill_count + 1))
   installed_count=$((installed_count + 1))
 done < <(discover_skills)
 
 echo "  synced $installed_count skills to $CODEX_SKILLS_DIR ($skipped_count skipped)"
 
-# --- Generate AGENTS.md at project root ---
-cat > "$FORGE_ROOT/AGENTS.md" <<ENDOFFILE
-$HEADER
+# --- Clean legacy Forge-managed Codex hook block (if present) ---
+CODEX_CONFIG="$CODEX_HOME/config.toml"
+MANAGED_BEGIN="# BEGIN FORGE MANAGED HOOKS"
+MANAGED_END="# END FORGE MANAGED HOOKS"
+mkdir -p "$CODEX_HOME"
+[ -f "$CODEX_CONFIG" ] || : > "$CODEX_CONFIG"
 
-# Forge Agent
-
-$BODY
-
-$SYSTEM
-## Skills
-
-$skill_count skills available via \`/skill-name\`. Run \`/skills\` to list all.
-
-| Skill | Description |
-|-------|-------------|
-$skill_catalog
-## Hooks
-
-This project uses Forge modules dispatched via \`Core/bin/dispatch\`. Available hooks:
-- **SessionStart** — loads identity, preferences, goals, conventions, steering
-- **PreToolUse** — TLP file access control, journal template building
-- **Stop** / **PreCompact** — session reflection enforcement
-
-Set \`FORGE_DISPATCH\` to the path of \`Core/bin/dispatch\` for hook integration.
-ENDOFFILE
-echo "  wrote AGENTS.md (project root)"
-
-# --- Also keep a copy in Adapters/ for reference ---
-mkdir -p "$ADAPTER_DIR"
-command cp "$FORGE_ROOT/AGENTS.md" "$ADAPTER_DIR/AGENTS.md"
-echo "  wrote codex/AGENTS.md"
+# Remove previously managed block (if present), preserving all other user config.
+_codex_tmp="$(mktemp)"
+awk -v begin="$MANAGED_BEGIN" -v end="$MANAGED_END" '
+$0 == begin {skip = 1; next}
+$0 == end {skip = 0; next}
+!skip {print}
+' "$CODEX_CONFIG" > "$_codex_tmp"
+command mv "$_codex_tmp" "$CODEX_CONFIG"
+echo "  cleaned legacy Forge hook block in $CODEX_CONFIG (if present)"

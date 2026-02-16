@@ -91,7 +91,7 @@ bash Core/bin/forge-update.sh --platform all
 This writes:
 - `AGENTS.md` at the project root
 - `.opencode/skills/*/SKILL.md` symlinks
-- `$CODEX_HOME/skills/*/SKILL.md` copied files (Codex; default `~/.codex/skills`)
+- `$CODEX_HOME/skills/*/SKILL.md` symlinks (Codex; default `~/.codex/skills`)
 
 Codex location note:
 - By default, Codex uses `~/.codex`.
