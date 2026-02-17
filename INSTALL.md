@@ -175,6 +175,34 @@ This means any module can be installed independently as a Claude Code plugin wit
 5. **Configure modules** — Create `config.yaml` in any module to override `defaults.yaml`
 6. **Module-specific setup** — See each module's `INSTALL.md` for dependencies and configuration
 
+### Recommended: Security Tools
+
+Forge integrates with several security tools. Install all with `make deps`, or individually:
+
+| Tool | Install | Purpose |
+|------|---------|---------|
+| [safety-net](https://github.com/kenryu42/claude-code-safety-net) | See below | Blocks destructive commands (`rm -rf`, `git reset --hard`, force push) before execution |
+| semgrep | `brew install semgrep` | OWASP Top 10 static analysis — Rust (GA), Shell, Python, JS |
+| trufflehog | `brew install trufflehog` | Live secret validation — tests if found credentials are still active |
+| bandit | `pipx install bandit` | Python security linting (AST-based) |
+| shellcheck | `brew install shellcheck` | Shell script static analysis |
+
+**safety-net** is a Claude Code plugin — install via marketplace:
+```
+/plugin marketplace add kenryu42/cc-marketplace
+/plugin install safety-net@cc-marketplace
+```
+
+Forge already surfaces safety-net's blocked commands at SessionStart (via `Core/src/audit.rs`). See [Security.md](Core/docs/Security.md) for the full security scanning guide.
+
+**Makefile integration:**
+```bash
+make deps       # installs all security tools
+make lint       # clippy + fmt + shellcheck + semgrep
+make security   # semgrep OWASP scan + trufflehog secret validation
+make check      # verifies all tools are present
+```
+
 ---
 
 ## Manual Installation (For Humans)

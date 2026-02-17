@@ -83,6 +83,35 @@ cargo test --manifest-path Modules/forge-reflect/Cargo.toml   # config, surface,
 cargo test --manifest-path Modules/forge-obsidian/Cargo.toml  # base, eval, note, vault
 ```
 
+## Security tools
+
+```bash
+command -v shellcheck       # shell linting
+command -v semgrep          # OWASP static analysis
+command -v trufflehog       # secret validation
+command -v bandit           # Python security linting
+```
+
+If any are missing: `make deps`
+
+### Destructive command protection (safety-net)
+
+```bash
+# Option 1: npx available — full diagnostic
+npx cc-safety-net doctor
+
+# Option 2: safe dry-run analysis (no execution)
+npx cc-safety-net explain "git reset --hard"
+
+# Option 3: npx not available — verify Claude Code plugin is installed
+claude plugin list 2>/dev/null | grep -i safety
+
+# Option 4: verify forge audit integration
+make check | grep -A5 "Security Tools"
+```
+
+Expected: `doctor` reports all checks passing, or plugin appears in the installed list.
+
 ## Expected results
 
 - All prerequisites present (cargo, python3, git)
@@ -93,3 +122,5 @@ cargo test --manifest-path Modules/forge-obsidian/Cargo.toml  # base, eval, note
 - `AGENTS.md`, `.opencode/skills/`, and `~/.codex/skills/` exist for Codex/OpenCode workflows
 - `list-skills.sh` reports a positive discovered skill count
 - All Rust test suites pass (200+ tests across 5 modules)
+- Security tools present (shellcheck, semgrep, trufflehog, bandit)
+- safety-net installed and `doctor` passes (or plugin listed)

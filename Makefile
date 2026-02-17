@@ -11,7 +11,7 @@ REFLECT_SRC   := $(shell find $(MODULES)/forge-reflect/src -name '*.rs')
 JOURNALS_SRC  := $(shell find $(MODULES)/forge-journals/src -name '*.rs')
 OBSIDIAN_SRC  := $(shell find $(MODULES)/forge-obsidian/src -name '*.rs')
 
-.PHONY: all build install uninstall test check clean deps templates check-submodules
+.PHONY: all build install uninstall test check clean deps templates check-submodules lint security
 
 # --- Submodule check ---
 # Detect empty module directories from a non-recursive git clone.
@@ -114,6 +114,11 @@ check:
 	@command -v python3 >/dev/null && echo "  ok python3" || echo "  MISSING python3"
 	@command -v git >/dev/null && echo "  ok git" || echo "  MISSING git"
 	@command -v gh >/dev/null && echo "  ok gh" || echo "  MISSING gh (brew install gh)"
+	@echo "=== Security Tools ==="
+	@command -v shellcheck >/dev/null && echo "  ok shellcheck" || echo "  MISSING shellcheck (brew install shellcheck)"
+	@command -v semgrep >/dev/null && echo "  ok semgrep" || echo "  MISSING semgrep (brew install semgrep)"
+	@command -v trufflehog >/dev/null && echo "  ok trufflehog" || echo "  MISSING trufflehog (brew install trufflehog)"
+	@command -v bandit >/dev/null && echo "  ok bandit" || echo "  MISSING bandit (pipx install bandit)"
 	@echo "=== Binaries ==="
 	@for b in yaml dispatch safe-read safe-write blind-metadata tlp-guard reflect insight surface build-templates obsidian-base; do \
 	  command -v $$b >/dev/null && echo "  ok $$b" || echo "  MISSING $$b (run make install)"; \
@@ -161,6 +166,47 @@ deps:
 	    echo "  ok brew (macOS deps available — see Modules/forge-apple/INSTALL.md)"; \
 	  fi; \
 	fi
+	@echo "=== Security Tools ==="
+	@if command -v brew >/dev/null; then \
+	  command -v shellcheck >/dev/null || { echo "  installing shellcheck..."; brew install shellcheck; }; \
+	  command -v semgrep >/dev/null || { echo "  installing semgrep..."; brew install semgrep; }; \
+	  command -v trufflehog >/dev/null || { echo "  installing trufflehog..."; brew install trufflehog; }; \
+	  echo "  ok brew security tools"; \
+	else \
+	  echo "  SKIP security tools (brew not available)"; \
+	fi
+	@command -v pipx >/dev/null && { command -v bandit >/dev/null || { echo "  installing bandit..."; pipx install bandit; }; } || \
+	  echo "  SKIP bandit (pipx not available — pip install pipx)"
+
+# --- Lint ---
+
+lint:
+	@echo "=== Rust (fmt + clippy) ==="
+	@for c in $(CORE)/Cargo.toml $(MODULES)/forge-tlp/Cargo.toml $(MODULES)/forge-reflect/Cargo.toml $(MODULES)/forge-journals/Cargo.toml $(MODULES)/forge-obsidian/Cargo.toml; do \
+	  echo "  $$c"; \
+	  cargo fmt --manifest-path $$c --check && \
+	  cargo clippy --manifest-path $$c -- -D warnings; \
+	done
+	@echo "=== Shell (shellcheck) ==="
+	@if command -v shellcheck >/dev/null; then \
+	  find $(CORE) $(MODULES) -name '*.sh' -not -path '*/target/*' | xargs shellcheck -S warning 2>/dev/null || true; \
+	else \
+	  echo "  SKIP shellcheck (not installed)"; \
+	fi
+	@echo "=== Semgrep (OWASP) ==="
+	@if command -v semgrep >/dev/null; then \
+	  semgrep scan --config=p/owasp-top-ten --metrics=off --quiet . || true; \
+	else \
+	  echo "  SKIP semgrep (not installed)"; \
+	fi
+
+# --- Security scan ---
+
+security:
+	@echo "=== OWASP Scan (semgrep) ==="
+	@semgrep scan --config=p/owasp-top-ten --metrics=off .
+	@echo "=== Secret Validation (trufflehog) ==="
+	@trufflehog git file://. --since-commit HEAD --results=verified,unknown --fail
 
 # --- Clean ---
 
