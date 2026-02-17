@@ -12,6 +12,7 @@ JOURNALS_SRC  := $(shell find $(MODULES)/forge-journals/src -name '*.rs')
 OBSIDIAN_SRC  := $(shell find $(MODULES)/forge-obsidian/src -name '*.rs')
 
 .PHONY: all build install uninstall test check clean deps templates check-submodules lint security
+.PHONY: validate prune
 
 # --- Submodule check ---
 # Detect empty module directories from a non-recursive git clone.
@@ -105,6 +106,13 @@ test:
 	cargo test --manifest-path $(MODULES)/forge-journals/Cargo.toml
 	cargo test --manifest-path $(MODULES)/forge-reflect/Cargo.toml
 	cargo test --manifest-path $(MODULES)/forge-obsidian/Cargo.toml
+	@echo "=== Shell Tests ==="
+	@for m in $(MODULES)/*/; do \
+	  if [ -f "$$m/module.yaml" ] && [ -f "$$m/tests/test.sh" ]; then \
+	    echo "--- $$(basename $$m) ---"; \
+	    bash "$$m/tests/test.sh" || exit 1; \
+	  fi; \
+	done
 
 # --- Check (dry-run audit) ---
 
@@ -149,6 +157,68 @@ check:
 	    fi; \
 	  fi; \
 	done
+
+# --- Validate (ecosystem integrity) ---
+
+validate:
+	@echo "=== Version Sync ==="
+	@for m in $(MODULES)/*/; do \
+	  if [ -f "$$m/module.yaml" ] && [ -f "$$m/.claude-plugin/plugin.json" ]; then \
+	    mv=$$(awk '/^version:/{print $$2; exit}' "$$m/module.yaml"); \
+	    pv=$$(python3 -c "import json; print(json.load(open('$$m/.claude-plugin/plugin.json'))['version'])" 2>/dev/null); \
+	    if [ "$$mv" != "$$pv" ]; then \
+	      echo "  MISMATCH $$(basename $$m): module.yaml=$$mv plugin.json=$$pv"; \
+	    else \
+	      echo "  ok $$(basename $$m): $$mv"; \
+	    fi; \
+	  fi; \
+	done
+	@echo "=== Skill Paths ==="
+	@python3 -c "\
+	import json, os, glob; \
+	pj = json.load(open('.claude-plugin/plugin.json')); \
+	[print(f'  ok {p}') if glob.glob(os.path.join(p, '**/SKILL.md'), recursive=True) \
+	 else print(f'  EMPTY {p}') for p in pj.get('skills', [])]"
+	@echo "=== Lib Consistency ==="
+	@ref=$$(shasum -a 256 $(CORE)/lib/strip-front.sh | awk '{print $$1}'); \
+	for m in $(MODULES)/*/; do \
+	  if [ -f "$$m/lib/strip-front.sh" ]; then \
+	    h=$$(shasum -a 256 "$$m/lib/strip-front.sh" | awk '{print $$1}'); \
+	    if [ "$$h" != "$$ref" ]; then \
+	      echo "  DRIFT $$(basename $$m)/lib/strip-front.sh"; \
+	    fi; \
+	  fi; \
+	done; \
+	echo "  ok lib consistency (checked against Core/lib/)"
+	@echo "=== Permission Sanity ==="
+	@if [ -f .claude/settings.local.json ]; then \
+	  python3 -c "\
+	import json; \
+	data = json.load(open('.claude/settings.local.json')); \
+	entries = data.get('permissions', {}).get('allow', []); \
+	total = len(entries); \
+	bash_e = [e for e in entries if e.startswith('Bash(')]; \
+	web_e = [e for e in entries if e.startswith('WebFetch(')]; \
+	print(f'  {total} entries (Bash: {len(bash_e)}, WebFetch: {len(web_e)}, other: {total - len(bash_e) - len(web_e)})'); \
+	dangerous = [e for e in entries if e in ['Bash(bash:*)', 'Bash(env:*)']]; \
+	[print(f'  DANGEROUS: {e}') for e in dangerous]; \
+	warn = [e for e in entries if e in ['Bash(source:*)', 'Bash(find:*)', 'Bash(osascript:*)']]; \
+	[print(f'  WARN: {e} (broad wildcard)') for e in warn]; \
+	print('  WARNING: >100 entries, consider pruning') if total > 100 else None"; \
+	fi
+
+# --- Prune (cross-ecosystem cleanup) ---
+
+prune:
+	@echo "=== Removing cross-ecosystem platform directories ==="
+	@for d in .gemini .codex .opencode; do \
+	  if [ -d "$$d" ]; then \
+	    echo "  removing $$d/"; \
+	    command rm -rf "$$d"; \
+	    echo "  removed $$d/"; \
+	  fi; \
+	done
+	@echo "Pruned. Run 'bash Core/bin/forge-update.sh --platform all' to regenerate."
 
 # --- Dependencies ---
 

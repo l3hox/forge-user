@@ -166,6 +166,55 @@ Each module works two ways:
 
 This means any module can be installed independently as a Claude Code plugin without the full framework.
 
+### Agent Teams (tmux split-pane mode)
+
+Forge's council skills (`/DeveloperCouncil`, `/ProductCouncil`) spawn agent teams where specialists debate in parallel. By default, teammates run in-process (invisible). To see each agent working in its own pane:
+
+**1. Enable agent teams** (already done if using forge-core's `settings.json`):
+
+```json
+// .claude/settings.json
+{
+  "env": {
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"
+  },
+  "teammateMode": "tmux"
+}
+```
+
+**2. Install tmux** (if not already installed):
+
+```bash
+brew install tmux          # macOS
+# or your system's package manager
+```
+
+**3. Launch Claude Code inside tmux**:
+
+```bash
+# Standard terminal — agents spawn as tmux panes
+tmux
+claude
+
+# iTerm2 control mode — agents spawn as native iTerm2 tabs
+tmux -CC
+claude
+```
+
+**4. Or use the CLI flag** (no settings change needed):
+
+```bash
+claude --teammate-mode tmux
+```
+
+| Mode | Setting | Behavior |
+|------|---------|----------|
+| `in-process` | Default | Teammates run inside main terminal. Use Shift+Up/Down to cycle. |
+| `tmux` | `"teammateMode": "tmux"` | Each teammate gets its own tmux pane (or iTerm2 tab with `tmux -CC`). |
+| `auto` | `"teammateMode": "auto"` | Uses tmux if already in a tmux session, otherwise in-process. |
+
+**Note**: Split-pane mode requires running inside tmux (or iTerm2 with `tmux -CC`). It is not supported in VS Code's integrated terminal, Windows Terminal, or Ghostty.
+
 ### Post-Installation
 
 1. **Restart Claude Code** to activate hooks
@@ -175,25 +224,38 @@ This means any module can be installed independently as a Claude Code plugin wit
 5. **Configure modules** — Create `config.yaml` in any module to override `defaults.yaml`
 6. **Module-specific setup** — See each module's `INSTALL.md` for dependencies and configuration
 
-### Recommended: Security Tools
+### Heavily Recommended: Runtime Safety
 
-Forge integrates with several security tools. Install all with `make deps`, or individually:
+These tools provide defense-in-depth that forge's compile-time checks can't cover. They work cross-ecosystem (Claude Code, Gemini CLI, Copilot CLI).
 
 | Tool | Install | Purpose |
 |------|---------|---------|
 | [safety-net](https://github.com/kenryu42/claude-code-safety-net) | See below | Blocks destructive commands (`rm -rf`, `git reset --hard`, force push) before execution |
-| semgrep | `brew install semgrep` | OWASP Top 10 static analysis — Rust (GA), Shell, Python, JS |
-| trufflehog | `brew install trufflehog` | Live secret validation — tests if found credentials are still active |
-| bandit | `pipx install bandit` | Python security linting (AST-based) |
-| shellcheck | `brew install shellcheck` | Shell script static analysis |
+| [rtk](https://github.com/rtk-ai/rtk) | See below | Runtime toolkit — environment masking, session management, AI coding tool enhancements |
 
-**safety-net** is a Claude Code plugin — install via marketplace:
+**safety-net** — Claude Code plugin (also supports `--gemini-cli` and `--copilot-cli` modes):
 ```
 /plugin marketplace add kenryu42/cc-marketplace
 /plugin install safety-net@cc-marketplace
 ```
 
+**rtk** — standalone runtime toolkit:
+```bash
+curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/master/install.sh | sh
+```
+
 Forge already surfaces safety-net's blocked commands at SessionStart (via `Core/src/audit.rs`). See [Security.md](Core/docs/Security.md) for the full security scanning guide.
+
+### Recommended: Security Tools
+
+Forge integrates with several security scanning tools. Install all with `make deps`, or individually:
+
+| Tool | Install | Purpose |
+|------|---------|---------|
+| semgrep | `brew install semgrep` | OWASP Top 10 static analysis — Rust (GA), Shell, Python, JS |
+| trufflehog | `brew install trufflehog` | Live secret validation — tests if found credentials are still active |
+| bandit | `pipx install bandit` | Python security linting (AST-based) |
+| shellcheck | `brew install shellcheck` | Shell script static analysis |
 
 **Makefile integration:**
 ```bash

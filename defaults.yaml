@@ -19,6 +19,9 @@ shared:
     imperatives: Orchestration/Memory/Imperatives
     insights: Orchestration/Memory/Insights
     ideas: Orchestration/Memory/Ideas
+  models:
+    fast: sonnet
+    strong: opus
   promote:
     steering: Orchestration/Steering
     archive: Archives/Memory

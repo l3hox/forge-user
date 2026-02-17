@@ -30,6 +30,7 @@ Core/                                  # Framework (Rust crate: yaml + dispatch 
 Modules/                               # Git submodules (each independently clonable)
 Hooks/                                 # User utilities — gitignored
 Adapters/                              # GENERATED platform configs — never edit directly
+  claude-code/CLAUDE.md                # generated for end-users (distinct from this project-root file)
 Scratch/                               # Ephemeral workspace — gitignored
 Vaults/Personal/                       # Main Obsidian vault (OPERA) — gitignored
   Resources/Avatar/                    # Digital avatar (Identity, Preferences, Goals, Beliefs, etc.)
@@ -75,18 +76,30 @@ Run `make deps && make install` to build all binaries and symlink to `~/.local/b
 
 | Module | Binaries | Purpose |
 |--------|----------|---------|
-| `forge-core` | `yaml`, `dispatch` | YAML CLI + hook dispatcher |
+| `forge-core` | `yaml`, `dispatch` | YAML CLI + hook dispatcher (includes `audit` module for safety-net log parsing) |
 | `forge-tlp` | `safe-read`, `safe-write`, `blind-metadata`, `tlp-guard` | TLP file access control |
 | `forge-reflect` | `insight`, `reflect`, `surface` | Session reflection enforcement |
 | `forge-journals` | `build-templates` | SYSTEM/USER template merging with data-driven transform rules |
 | `forge-obsidian` | `obsidian-base` | Obsidian Base file resolver |
+
+### Forge Modules (shell/skills only)
+
+| Module | Purpose |
+|--------|---------|
+| `forge-apple` | macOS platform — Safari, Calendar, Reminders via ekctl |
+| `forge-images` | Image processing — RasterToVector skill |
+| `forge-council` | Multi-agent council orchestration |
 
 ## Build & Test
 
 ```bash
 make install                  # build all, symlink to ~/.local/bin
 make test                     # all Rust tests
-make check                    # dry-run audit
+make lint                     # cargo fmt --check + clippy (all crates) + shellcheck + semgrep OWASP
+make security                 # semgrep OWASP + trufflehog secret scan
+make check                    # dry-run audit (prerequisites, binaries, modules, skills)
+make templates                # rebuild journal templates (after forge-journals changes)
+make uninstall                # remove symlinks from ~/.local/bin
 make clean                    # remove all build artifacts
 ```
 
@@ -169,6 +182,9 @@ shared:
     imperatives: Orchestration/Memory/Imperatives
     insights: Orchestration/Memory/Insights
     ideas: Orchestration/Memory/Ideas
+  models:
+    fast: sonnet       # most agents, default tier
+    strong: opus       # Opponent, high-stakes analysis
 ```
 
 Config precedence (highest wins): module `config.yaml` (gitignored override) > `defaults.yaml shared:` > module `defaults.yaml` > compiled Default impl. When modifying module config structs, ensure shared fields appear in both the compiled `Default` impl and `defaults.yaml`, and are wired through `apply_shared()`. See [Architecture.md](Core/docs/Architecture.md#shared-configuration) for the full config discovery chain and merge mechanics.
