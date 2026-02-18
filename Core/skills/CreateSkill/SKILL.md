@@ -114,6 +114,24 @@ Promoted skills use two files side by side:
 
 **Rule:** Moving skills upstream (vault → module) MUST always produce both files. A promote without a sidecar is incomplete.
 
+### Multi-Provider Routing (Module Skills)
+
+Module skills that deploy to multiple providers (Claude, Gemini, Codex) must declare provider support in SKILL.yaml:
+
+```yaml
+providers:
+  claude:
+    enabled: true
+  gemini:
+    enabled: true
+  codex:
+    enabled: true
+```
+
+`install-skills.sh` reads this block to selectively install skills per runtime. Skills using Claude-only features (TeamCreate, agent teams) should note runtime differences — Gemini falls back to sequential mode.
+
+**Rule:** A module skill without `providers:` in SKILL.yaml will not deploy correctly across providers.
+
 ### Development Lifecycle
 
 1. **Draft** — `/Draft SkillName` copies a module skill to the vault workspace for editing in Obsidian (restores sidecar metadata into frontmatter)
@@ -159,6 +177,7 @@ Follow the structure from [Forge Skill Conventions](#forge-skill-conventions) ab
 - [ ] If wrapping a CLI tool: usage examples, intent-to-flag mapping, output format
 - [ ] Constraints section with boundary conditions
 - [ ] No unnecessary complexity — minimum needed for the task
+- [ ] If module skill: SKILL.yaml sidecar with `providers:` block (see [Multi-Provider Routing](#multi-provider-routing-module-skills))
 
 ### Step 4: Create the skill directory and file
 

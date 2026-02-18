@@ -144,13 +144,28 @@ Structured template for findings. Use markdown with clear section headings.
 ```
 
 **Body guidelines:**
-- Lead with a blockquote summary (`> ...`) — this is the agent's elevator pitch
+- Lead with a blockquote summary (`> ...`) — this is the agent's elevator pitch. End with "Shipped with forge-{module}." for module agents.
 - Keep Role to 2-3 sentences. Don't pad with generic filler.
 - Expertise should be 4-6 concrete domains, not abstract qualities
 - Instructions should be numbered, actionable, in priority order
 - Output Format gives the agent a consistent structure for responses
 - Constraints define scope boundaries and communication expectations
 - Total body: 50-80 lines is the sweet spot. Under 40 is too thin, over 100 is bloated.
+
+**Mandatory constraint clauses:**
+- **Honesty clause** (all agents): "If the [domain] is solid, say so -- don't invent problems. Every critique must include a concrete suggestion."
+- **Team communication clause** (council/team agents): "Communicate findings to the team lead via SendMessage when done."
+
+**Example data rule:** All examples in agent body must use synthetic data (Jane Doe, jdoe@example.com, Acme Corp). Never use real PII -- agent files deploy to public repos and multiple local directories.
+
+### Module Agent Deployment
+
+Module agents (in `Modules/forge-*/agents/`) are deployed by `install-agents.sh` with these conventions:
+
+- **synced-from header**: Every deployed agent gets `# synced-from: OriginalFilename.md` after the frontmatter. This tracks provenance and protects user-created agents from being overwritten.
+- **defaults.yaml authority**: In multi-provider modules, `defaults.yaml` is authoritative for model tiers and tool assignments. Agent frontmatter provides the baseline; sidecar overrides win at deploy time. When auditing, compare deployed output against defaults.yaml, not frontmatter.
+- **Semantic model tiers**: Use `fast` (→sonnet/gemini-2.0-flash) and `strong` (→opus/gemini-2.5-pro) in frontmatter. Provider-specific resolution happens at deploy time.
+- **Tool mapping**: Claude tools are automatically mapped to provider equivalents (Read→read_file, Write→write_file, Edit→replace, Bash→run_shell_command, etc.).
 
 ---
 
@@ -234,6 +249,9 @@ Read the target agent markdown file.
 - [ ] Has Instructions with actionable numbered steps
 - [ ] Has Output Format with structured template
 - [ ] Has Constraints with scope boundaries
+- [ ] Constraints include honesty clause ("If X is solid, say so")
+- [ ] Constraints include team communication clause (for council/team agents)
+- [ ] No real PII in examples (use synthetic: Jane Doe, jdoe@example.com, Acme Corp)
 - [ ] Total length is 50-80 lines (not too thin, not bloated)
 - [ ] No generic filler or redundant content
 
@@ -268,11 +286,13 @@ Run the Validate workflow checklist against every agent with `claude.name`. Repo
 | Developer | Y | Y | Y | — |
 | ... | ... | ... | ... | ... |
 
-### Step 3: Check for conflicts
+### Step 3: Check for conflicts and deployment
 
 - Duplicate `claude.name` values across source directories
-- Names that don't follow PascalCase
-- Deployed files without a source (`# synced-from:` comment)
+- Names that don't follow PascalCase (must match `^[A-Za-z][A-Za-z0-9]*$`)
+- Deployed files without a source (`# synced-from:` comment) — these are user-created
+- For module agents: verify defaults.yaml lists all agents in roster (council + standalone)
+- For module agents: verify deployed model/tools match defaults.yaml resolution, not just frontmatter
 
 ### Step 4: Report summary
 
