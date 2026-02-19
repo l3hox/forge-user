@@ -6,16 +6,16 @@ Personal AI ecosystem. Markdown-based, two Obsidian vaults, modular plugins. OPE
 
 ## Shell
 
-This environment has shell aliases that add interactive flags (`-i`) to common commands (`cp`, `mv`, `rm`) and intercept `cd` with `__enhancd::cd`. These break non-interactive Bash tool calls. **Always bypass aliases:**
+This environment has shell aliases that intercept common commands (`cd`, `cp`, `mv`, `rm`). These break non-interactive Bash tool calls. **Always bypass aliases with `command`:**
 
 | Instead of | Use | Why |
 |-----------|-----|-----|
-| `cd DIR` | `builtin cd DIR` or absolute paths | `cd` is intercepted by enhancd |
+| `cd DIR` | `command cd DIR` or absolute paths | `cd` is aliased |
 | `cp SRC DST` | `command cp SRC DST` | `cp` is aliased to `cp -i` |
 | `mv SRC DST` | `command mv SRC DST` | `mv` is aliased to `mv -i` |
 | `rm FILE` | `command rm FILE` | `rm` may be aliased to `rm -i` |
 
-`command` bypasses all aliases and shell functions. `builtin` bypasses aliases and functions but only works for shell builtins (`cd`, `echo`, etc.). Prefer `command` for external programs and `builtin` for builtins.
+`command` bypasses all aliases and shell functions. It works for both external programs and builtins like `cd`. One rule: always prefix with `command`.
 
 ## Structure
 
@@ -209,4 +209,4 @@ If a module isn't installed, its rules simply don't apply. See each module's ski
 
 1. **Do not symlink plugins into the cache**: Claude Code periodically wipes `~/.claude/plugins/cache/`, destroying symlinks and replacing them with directory copies. The `.claude-plugin/plugin.json` at project root auto-discovers forge-core. Production: push to GitHub → marketplace → `/plugin install`.
 2. **Obsidian Linter auto-formats frontmatter**: After safe-reading an AMBER file, the Linter may reformat it (quotes, field order, timestamps). This causes "file modified since read" errors with the Edit tool. **Fix**: Use `safe-write edit` or `safe-write write` via Bash instead of the Edit/Write tools for AMBER files. `safe-write` preserves hidden `#tlp/red` blocks and redacted secrets during writes.
-3. **Shell aliases break non-interactive commands**: See **Shell** section at top for full table. `cd`, `cp`, `mv`, `rm` are all aliased. Use `command`/`builtin` prefix.
+3. **Shell aliases break non-interactive commands**: See **Shell** section at top for full table. `cd`, `cp`, `mv`, `rm` are all aliased. Use `command` prefix.

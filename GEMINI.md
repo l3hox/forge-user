@@ -44,8 +44,8 @@ The project uses a `Makefile` for primary build and installation tasks.
 ## Development Conventions
 
 ### Shell Usage
-**Crucial:** This environment uses shell aliases that can break non-interactive tool calls. Always bypass aliases by using `command` for external programs or `builtin` for shell builtins.
-- Instead of `cd DIR`, use `builtin cd DIR`.
+**Crucial:** This environment uses shell aliases that can break non-interactive tool calls. Always bypass aliases by prefixing with `command`.
+- Instead of `cd DIR`, use `command cd DIR`.
 - Instead of `cp`, `mv`, or `rm`, use `command cp`, `command mv`, or `command rm`.
 
 ### TLP (Traffic Light Protocol)

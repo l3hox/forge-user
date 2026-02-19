@@ -45,7 +45,7 @@ Search for hardcoded `CLAUDE_PLUGIN_ROOT` without `FORGE_MODULE_ROOT` fallback.
 **Shell scripts** (`bin/`, `hooks/`):
 - Must use the fallback chain:
   ```bash
-  MODULE_ROOT="${FORGE_MODULE_ROOT:-${CLAUDE_PLUGIN_ROOT:-$(builtin cd "$(dirname "$0")/.." && pwd)}}"
+  MODULE_ROOT="${FORGE_MODULE_ROOT:-${CLAUDE_PLUGIN_ROOT:-$(command cd "$(dirname "$0")/.." && pwd)}}"
   ```
 - `_build.sh` or equivalent must use the same chain.
 - Hook scripts must export `FORGE_MODULE_ROOT`, not `CLAUDE_PLUGIN_ROOT`.

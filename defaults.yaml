@@ -41,3 +41,4 @@ modules:
   - forge-proton      # Platform — Proton Mail via himalaya (placeholder)
   - forge-images      # Skills — image processing (RasterToVector)
   - forge-council     # Skills — multi-agent council orchestration
+  - forge-core        # Skills — module building (BuildSkill, BuildAgent, BuildModule)

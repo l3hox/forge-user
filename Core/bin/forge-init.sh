@@ -11,8 +11,8 @@
 
 set -euo pipefail
 
-FORGE_ROOT="$(builtin cd "$(dirname "$0")/../.." && pwd)"
-SCRIPT_DIR="$(builtin cd "$(dirname "$0")" && pwd)"
+FORGE_ROOT="$(command cd "$(dirname "$0")/../.." && pwd)"
+SCRIPT_DIR="$(command cd "$(dirname "$0")" && pwd)"
 
 # --- Defaults ---
 PLATFORM=""

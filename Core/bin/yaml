@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Thin wrapper — lazy-builds and execs the Rust yaml binary.
-CORE="$(builtin cd "$(dirname "$0")/.." && pwd)"
+CORE="$(command cd "$(dirname "$0")/.." && pwd)"
 BIN="$CORE/target/release/yaml"
 if [ ! -x "$BIN" ]; then
   CARGO=""

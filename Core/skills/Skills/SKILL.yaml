@@ -1,0 +1,2 @@
+name: Skills
+description: List all discovered Claude Code skills from plugin.json. USE WHEN the user asks to see available skills, check loaded skills, or wants to know what skills are registered.

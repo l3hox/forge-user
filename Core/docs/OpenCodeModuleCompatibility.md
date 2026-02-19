@@ -87,7 +87,7 @@ let module_root = std::env::var("FORGE_MODULE_ROOT")
 
 **Shell** (hook scripts, `_build.sh`):
 ```bash
-MODULE_ROOT="${FORGE_MODULE_ROOT:-${CLAUDE_PLUGIN_ROOT:-$(builtin cd "$(dirname "$0")/.." && pwd)}}"
+MODULE_ROOT="${FORGE_MODULE_ROOT:-${CLAUDE_PLUGIN_ROOT:-$(command cd "$(dirname "$0")/.." && pwd)}}"
 export FORGE_MODULE_ROOT="$MODULE_ROOT"
 ```
 

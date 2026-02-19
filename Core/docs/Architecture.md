@@ -170,8 +170,8 @@ Every module ships a `hooks/skill-load.sh` that DCI calls. It does two things:
 ```bash
 #!/usr/bin/env bash
 # Standard skill-load.sh pattern
-MODULE_ROOT="$(builtin cd "$(dirname "$0")/.." && pwd)"
-PROJECT_ROOT="${FORGE_ROOT:-$(builtin cd "$MODULE_ROOT/../.." && pwd)}"
+MODULE_ROOT="$(command cd "$(dirname "$0")/.." && pwd)"
+PROJECT_ROOT="${FORGE_ROOT:-$(command cd "$MODULE_ROOT/../.." && pwd)}"
 
 # External steering (if forge-steering available)
 STEER="$PROJECT_ROOT/Modules/forge-steering/bin/steer"

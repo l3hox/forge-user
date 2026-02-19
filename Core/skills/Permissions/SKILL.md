@@ -23,7 +23,7 @@ Organize the `allow` array in this order, separated by blank lines:
 |-------|-------------|---------|
 | **Non-Bash tools** | Top-level tool grants | `WebSearch`, `mcp__*` |
 | **Standard CLI** | Common commands, no prefix needed | `Bash(git:*)`, `Bash(cargo:*)` |
-| **Aliased commands** | Shell aliases require `command`/`builtin` prefix | `Bash(command cp:*)`, `Bash(builtin cd:*)` |
+| **Aliased commands** | Shell aliases require `command` prefix | `Bash(command cp:*)`, `Bash(command cd:*)` |
 | **Forge hooks** | Relative paths to Hooks/ scripts | `Bash(Hooks/calendar-today.sh:*)` |
 | **Forge binaries** | Relative paths to module binaries | `Bash(Modules/forge-tlp/bin/safe-read:*)` |
 | **Build tools** | Setup and build scripts | `Bash(make:*)` |
@@ -41,7 +41,7 @@ Flag and remove entries matching these patterns:
 | **Environment-prefixed** commands | Hook dispatcher noise — `CLAUDE_PLUGIN_ROOT=`, `FORGE_MODULE_ROOT=`, `FORGE_ROOT=`, `CARGO_MANIFEST_DIR=` | `Bash(CLAUDE_PLUGIN_ROOT=/path bash:*)` |
 | **Loop fragments** | Partial shell syntax from multi-line commands | `Bash(for mod in ...)`, `Bash(do)`, `Bash(done)` |
 | **File existence checks** | One-off `[ -f ... ]` tests | `Bash([ -f "$SCRIPT_DIR/Core/..." ])` |
-| **Redundant aliases** | `builtin echo` when `echo` exists, bare `find` when `command find` exists | `Bash(builtin echo:*)` |
+| **Redundant aliases** | `command echo` when `echo` exists, bare `find` when `command find` exists | `Bash(command echo:*)` |
 | **Internal functions** | Bash function names, not commands | `Bash(strip_front:*)`, `Bash(parse_yaml_list:*)` |
 | **Multi-line blobs** | Entire scripts pasted as a single permission | Long `for`/`do`/`done` blocks |
 | **One-off domains** | Domains visited once during research, not part of regular workflow | `WebFetch(domain:random-blog.com)` |

@@ -7,7 +7,7 @@
 
 set -euo pipefail
 
-FORGE_ROOT="${FORGE_ROOT:-$(builtin cd "$(dirname "$0")/../.." && pwd)}"
+FORGE_ROOT="${FORGE_ROOT:-$(command cd "$(dirname "$0")/../.." && pwd)}"
 YAML="${YAML:-$FORGE_ROOT/Core/bin/yaml}"
 CONFIG_FILE="${CONFIG_FILE:-$FORGE_ROOT/config.yaml}"
 DEFAULTS_FILE="$FORGE_ROOT/defaults.yaml"

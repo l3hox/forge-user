@@ -1,0 +1,2 @@
+name: CodexModule
+description: Scaffold or audit a Forge module for Codex compatibility. USE WHEN codex module compatibility, codex-ready module, codex skill compatibility, codex adapter audit, or writing cross-provider module behavior.

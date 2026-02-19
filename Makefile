@@ -5,13 +5,18 @@ MODULES    := $(FORGE_ROOT)/Modules
 CORE       := $(FORGE_ROOT)/Core
 BIN_DIR    := $(HOME)/.local/bin
 
+CLAUDE_SKILLS  := $(FORGE_ROOT)/.claude/skills
+USER_ROOT      := $(shell awk '/^  root:/{gsub(/"/,"",$$2); if($$2!="") {print $$2; exit}}' config.yaml 2>/dev/null || true)
+VAULT_SKILLS   := $(if $(USER_ROOT),$(FORGE_ROOT)/$(USER_ROOT)/Orchestration/Skills,)
+
 CORE_SRC      := $(shell find $(CORE)/src -name '*.rs')
 TLP_SRC       := $(shell find $(MODULES)/forge-tlp/src -name '*.rs')
 REFLECT_SRC   := $(shell find $(MODULES)/forge-reflect/src -name '*.rs')
 JOURNALS_SRC  := $(shell find $(MODULES)/forge-journals/src -name '*.rs')
 OBSIDIAN_SRC  := $(shell find $(MODULES)/forge-obsidian/src -name '*.rs')
+LIB_SRC       := $(shell find $(MODULES)/forge-lib/src -name '*.rs' 2>/dev/null)
 
-.PHONY: all build install uninstall test check clean deps templates check-submodules lint security
+.PHONY: all build install install-binaries install-hooks install-skills uninstall test check clean deps templates check-submodules lint security
 .PHONY: validate prune
 
 # --- Submodule check ---
@@ -51,6 +56,12 @@ $(MODULES)/forge-journals/target/release/build-templates: $(MODULES)/forge-journ
 $(MODULES)/forge-obsidian/target/release/obsidian-base: $(MODULES)/forge-obsidian/Cargo.toml $(OBSIDIAN_SRC)
 	cargo build --release --manifest-path $(MODULES)/forge-obsidian/Cargo.toml
 
+$(MODULES)/forge-lib/target/release/strip-front \
+$(MODULES)/forge-lib/target/release/install-agents \
+$(MODULES)/forge-lib/target/release/install-skills \
+$(MODULES)/forge-lib/target/release/validate-module: $(MODULES)/forge-lib/Cargo.toml $(LIB_SRC)
+	$(MAKE) -C $(MODULES)/forge-lib build
+
 build: check-submodules $(CORE)/target/release/yaml \
        $(CORE)/target/release/dispatch \
        $(MODULES)/forge-tlp/target/release/safe-read \
@@ -61,7 +72,11 @@ build: check-submodules $(CORE)/target/release/yaml \
        $(MODULES)/forge-reflect/target/release/insight \
        $(MODULES)/forge-reflect/target/release/surface \
        $(MODULES)/forge-journals/target/release/build-templates \
-       $(MODULES)/forge-obsidian/target/release/obsidian-base
+       $(MODULES)/forge-obsidian/target/release/obsidian-base \
+       $(MODULES)/forge-lib/target/release/strip-front \
+       $(MODULES)/forge-lib/target/release/install-agents \
+       $(MODULES)/forge-lib/target/release/install-skills \
+       $(MODULES)/forge-lib/target/release/validate-module
 
 check-submodules:
 	$(check_submodules)
@@ -69,13 +84,16 @@ check-submodules:
 # --- Templates (post-build) ---
 
 templates: $(MODULES)/forge-journals/target/release/build-templates $(MODULES)/forge-tlp/target/release/safe-read
-	CLAUDE_PLUGIN_ROOT="$(MODULES)/forge-journals" \
-	CLAUDE_PROJECT_ROOT="$(FORGE_ROOT)" \
+	FORGE_MODULE_ROOT="$(MODULES)/forge-journals" \
+	FORGE_ROOT="$(FORGE_ROOT)" \
 	  $< --safe-read $(MODULES)/forge-tlp/target/release/safe-read
 
 # --- Install ---
 
-install: build templates
+install: build install-binaries install-hooks install-skills templates
+	@echo "Installation complete. Restart your session."
+
+install-binaries:
 	@mkdir -p $(BIN_DIR)
 	@ln -sf $(CORE)/target/release/yaml               $(BIN_DIR)/yaml
 	@ln -sf $(CORE)/target/release/dispatch            $(BIN_DIR)/dispatch
@@ -88,12 +106,62 @@ install: build templates
 	@ln -sf $(MODULES)/forge-reflect/target/release/surface     $(BIN_DIR)/surface
 	@ln -sf $(MODULES)/forge-journals/target/release/build-templates $(BIN_DIR)/build-templates
 	@ln -sf $(MODULES)/forge-obsidian/target/release/obsidian-base  $(BIN_DIR)/obsidian-base
-	@echo "Installed to $(BIN_DIR)"
+	@ln -sf $(MODULES)/forge-lib/target/release/strip-front        $(BIN_DIR)/strip-front
+	@ln -sf $(MODULES)/forge-lib/target/release/install-agents     $(BIN_DIR)/install-agents
+	@ln -sf $(MODULES)/forge-lib/target/release/install-skills     $(BIN_DIR)/install-skills
+	@ln -sf $(MODULES)/forge-lib/target/release/validate-module    $(BIN_DIR)/validate-module
+	@echo "  binaries symlinked to $(BIN_DIR)"
+
+install-hooks:
+	@mkdir -p .claude
+	@python3 -c '\
+	import json, os; \
+	sf = ".claude/settings.json"; \
+	s = json.load(open(sf)) if os.path.exists(sf) else {}; \
+	events = { \
+	    "SessionStart": [ \
+	        {"hooks": [{"type": "command", "command": "dispatch SessionStart"}]}, \
+	        {"hooks": [{"type": "prompt", "command": "dispatch SessionStart --prompt"}]} \
+	    ], \
+	    "PreToolUse": [{"matcher": "", "hooks": [{"type": "command", "command": "dispatch PreToolUse"}]}], \
+	    "PostToolUse": [{"matcher": "", "hooks": [{"type": "command", "command": "dispatch PostToolUse"}]}], \
+	    "Stop": [{"hooks": [{"type": "command", "command": "dispatch Stop"}]}], \
+	    "PreCompact": [{"hooks": [{"type": "command", "command": "dispatch PreCompact"}]}], \
+	    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "dispatch UserPromptSubmit"}]}], \
+	    "SubagentStop": [{"hooks": [{"type": "command", "command": "dispatch SubagentStop"}]}], \
+	    "SessionEnd": [{"hooks": [{"type": "command", "command": "dispatch SessionEnd"}]}], \
+	    "Notification": [{"hooks": [{"type": "command", "command": "dispatch Notification"}]}] \
+	}; \
+	s["hooks"] = events; \
+	f = open(sf, "w"); json.dump(s, f, indent=2); f.write("\n"); f.close()'
+	@echo "  hooks installed to .claude/settings.json"
+
+install-skills:
+	@mkdir -p $(CLAUDE_SKILLS)
+	@count=0; \
+	for src in \
+	    $(CORE)/skills \
+	    $(MODULES)/*/skills \
+	    $(if $(VAULT_SKILLS),$(VAULT_SKILLS),/dev/null/skip); \
+	do \
+	    if [ -d "$$src" ]; then \
+	        for sd in "$$src"/*/; do \
+	            if [ -f "$$sd/SKILL.md" ]; then \
+	                s=$$(basename "$$sd"); \
+	                mkdir -p "$(CLAUDE_SKILLS)/$$s"; \
+	                command cp "$$sd"/*.md "$(CLAUDE_SKILLS)/$$s/" 2>/dev/null || true; \
+	                command cp "$$sd"/*.yaml "$(CLAUDE_SKILLS)/$$s/" 2>/dev/null || true; \
+	                count=$$((count + 1)); \
+	            fi; \
+	        done; \
+	    fi; \
+	done; \
+	echo "  $$count skills installed to $(CLAUDE_SKILLS)"
 
 # --- Uninstall ---
 
 uninstall:
-	@for b in yaml dispatch safe-read safe-write blind-metadata tlp-guard reflect insight surface build-templates obsidian-base; do \
+	@for b in yaml dispatch safe-read safe-write blind-metadata tlp-guard reflect insight surface build-templates obsidian-base strip-front install-agents install-skills validate-module; do \
 	  if [ -L "$(BIN_DIR)/$$b" ]; then command rm -f "$(BIN_DIR)/$$b"; echo "  removed $$b"; fi; \
 	done
 	@echo "Uninstalled from $(BIN_DIR)"
@@ -101,6 +169,7 @@ uninstall:
 # --- Test ---
 
 test:
+	@if [ -f $(MODULES)/forge-lib/Cargo.toml ]; then cargo test --manifest-path $(MODULES)/forge-lib/Cargo.toml; fi
 	cargo test --manifest-path $(CORE)/Cargo.toml
 	cargo test --manifest-path $(MODULES)/forge-tlp/Cargo.toml
 	cargo test --manifest-path $(MODULES)/forge-journals/Cargo.toml
@@ -128,7 +197,7 @@ check:
 	@command -v trufflehog >/dev/null && echo "  ok trufflehog" || echo "  MISSING trufflehog (brew install trufflehog)"
 	@command -v bandit >/dev/null && echo "  ok bandit" || echo "  MISSING bandit (pipx install bandit)"
 	@echo "=== Binaries ==="
-	@for b in yaml dispatch safe-read safe-write blind-metadata tlp-guard reflect insight surface build-templates obsidian-base; do \
+	@for b in yaml dispatch safe-read safe-write blind-metadata tlp-guard reflect insight surface build-templates obsidian-base strip-front install-agents install-skills validate-module; do \
 	  command -v $$b >/dev/null && echo "  ok $$b" || echo "  MISSING $$b (run make install)"; \
 	done
 	@echo "=== Modules ==="
@@ -136,16 +205,11 @@ check:
 	  test -f $(MODULES)/$$m/module.yaml && echo "  ok $$m" || echo "  MISSING $$m"; \
 	done
 	@echo "=== Skill Discovery ==="
-	@skills_line="$$(bash $(CORE)/bin/list-skills.sh 2>/dev/null | tail -1 || true)"; \
-	if echo "$$skills_line" | grep -Eq '^[0-9]+ skills discovered$$'; then \
-	  count="$$(echo "$$skills_line" | awk '{print $$1}')"; \
-	  if [ "$$count" -gt 0 ]; then \
-	    echo "  ok $$skills_line"; \
-	  else \
-	    echo "  FAIL no skills discovered (run: bash Core/bin/forge-update.sh --platform all)"; \
-	  fi; \
+	@if [ -d $(CLAUDE_SKILLS) ]; then \
+	  count=$$(ls -d $(CLAUDE_SKILLS)/*/ 2>/dev/null | wc -l | tr -d ' '); \
+	  echo "  ok $$count skills in .claude/skills/"; \
 	else \
-	  echo "  FAIL list-skills unavailable (run: bash Core/bin/forge-update.sh --platform all)"; \
+	  echo "  FAIL: no skills installed (run make install)"; \
 	fi
 	@echo "=== Platform Modules ==="
 	@for m in forge-apple forge-microsoft forge-google forge-proton; do \
@@ -161,24 +225,35 @@ check:
 # --- Validate (ecosystem integrity) ---
 
 validate:
-	@echo "=== Version Sync ==="
+	@echo "=== Module Versions ==="
 	@for m in $(MODULES)/*/; do \
-	  if [ -f "$$m/module.yaml" ] && [ -f "$$m/.claude-plugin/plugin.json" ]; then \
-	    mv=$$(awk '/^version:/{print $$2; exit}' "$$m/module.yaml"); \
-	    pv=$$(python3 -c "import json; print(json.load(open('$$m/.claude-plugin/plugin.json'))['version'])" 2>/dev/null); \
-	    if [ "$$mv" != "$$pv" ]; then \
-	      echo "  MISMATCH $$(basename $$m): module.yaml=$$mv plugin.json=$$pv"; \
-	    else \
-	      echo "  ok $$(basename $$m): $$mv"; \
-	    fi; \
+	  if [ -f "$$m/module.yaml" ]; then \
+	    v=$$(awk '/^version:/{print $$2; exit}' "$$m/module.yaml"); \
+	    echo "  ok $$(basename $$m): $$v"; \
 	  fi; \
 	done
-	@echo "=== Skill Paths ==="
-	@python3 -c "\
-	import json, os, glob; \
-	pj = json.load(open('.claude-plugin/plugin.json')); \
-	[print(f'  ok {p}') if glob.glob(os.path.join(p, '**/SKILL.md'), recursive=True) \
-	 else print(f'  EMPTY {p}') for p in pj.get('skills', [])]"
+	@echo "=== Installed Skills ==="
+	@if [ -d $(CLAUDE_SKILLS) ]; then \
+	  count=$$(ls -d $(CLAUDE_SKILLS)/*/ 2>/dev/null | wc -l | tr -d ' '); \
+	  missing=0; \
+	  for sd in $(CLAUDE_SKILLS)/*/; do \
+	    s=$$(basename "$$sd"); \
+	    if [ ! -f "$$sd/SKILL.yaml" ]; then \
+	      echo "  MISSING SKILL.yaml: $$s"; \
+	      missing=$$((missing + 1)); \
+	    fi; \
+	  done; \
+	  echo "  $$count skills installed ($$missing missing SKILL.yaml)"; \
+	else \
+	  echo "  FAIL: no skills installed (run make install)"; \
+	fi
+	@echo "=== Hooks ==="
+	@if [ -f .claude/settings.json ]; then \
+	  hook_count=$$(python3 -c "import json; h=json.load(open('.claude/settings.json')).get('hooks',{}); print(len(h))" 2>/dev/null || echo 0); \
+	  echo "  $$hook_count hook events configured"; \
+	else \
+	  echo "  FAIL: no .claude/settings.json (run make install)"; \
+	fi
 	@echo "=== Lib Consistency ==="
 	@ref=$$(shasum -a 256 $(CORE)/lib/strip-front.sh | awk '{print $$1}'); \
 	for m in $(MODULES)/*/; do \
@@ -252,7 +327,7 @@ deps:
 
 lint:
 	@echo "=== Rust (fmt + clippy) ==="
-	@for c in $(CORE)/Cargo.toml $(MODULES)/forge-tlp/Cargo.toml $(MODULES)/forge-reflect/Cargo.toml $(MODULES)/forge-journals/Cargo.toml $(MODULES)/forge-obsidian/Cargo.toml; do \
+	@for c in $(MODULES)/forge-lib/Cargo.toml $(CORE)/Cargo.toml $(MODULES)/forge-tlp/Cargo.toml $(MODULES)/forge-reflect/Cargo.toml $(MODULES)/forge-journals/Cargo.toml $(MODULES)/forge-obsidian/Cargo.toml; do \
 	  echo "  $$c"; \
 	  cargo fmt --manifest-path $$c --check && \
 	  cargo clippy --manifest-path $$c -- -D warnings; \
@@ -281,6 +356,6 @@ security:
 # --- Clean ---
 
 clean:
-	@for c in $(CORE) $(MODULES)/forge-tlp $(MODULES)/forge-reflect $(MODULES)/forge-journals $(MODULES)/forge-obsidian; do \
+	@for c in $(CORE) $(MODULES)/forge-lib $(MODULES)/forge-tlp $(MODULES)/forge-reflect $(MODULES)/forge-journals $(MODULES)/forge-obsidian; do \
 	  cargo clean --manifest-path $$c/Cargo.toml 2>/dev/null || true; \
 	done

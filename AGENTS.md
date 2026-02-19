@@ -133,8 +133,7 @@ fn secret_regex() -> &'static Regex {
 
 - `#!/usr/bin/env bash` + `set -euo pipefail`
 - **Quote all variables**: `"$VAR"`, never bare `$VAR`
-- **Bypass aliases**: `command cp`, `command rm`, `command mv` (macOS aliases add `-i`)
-- **Bypass cd interception**: `builtin cd` (environment's `cd` is intercepted by enhancd)
+- **Bypass aliases**: `command cp`, `command rm`, `command mv`, `command cd` — never bare (aliases may intercept)
 - Functions: `snake_case`, positional args with `local` declarations
 - Must pass `shellcheck -S warning` (submodule pre-commit hooks enforce this)
 - Shell is interim — proven features should graduate to Rust

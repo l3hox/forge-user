@@ -16,7 +16,7 @@ if command -v dispatch >/dev/null 2>&1; then
 fi
 
 # Fallback: resolve paths manually and run hook directly
-FORGE_ROOT="$(builtin cd "$(dirname "$0")/../.." && pwd)"
+FORGE_ROOT="$(command cd "$(dirname "$0")/../.." && pwd)"
 SCRIPT="$FORGE_ROOT/Modules/$MODULE/hooks/skill-load.sh"
 
 if [ -f "$SCRIPT" ]; then

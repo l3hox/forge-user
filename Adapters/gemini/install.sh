@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Find project root
-FORGE_ROOT="$(builtin cd "$(dirname "$0")/../.." && pwd)"
+FORGE_ROOT="$(command cd "$(dirname "$0")/../.." && pwd)"
 export FORGE_ROOT
 
 # Source common functions

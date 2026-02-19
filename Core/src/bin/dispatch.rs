@@ -142,7 +142,7 @@ fn run_hooks(
             .arg(&hook_script)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
+            .stderr(Stdio::inherit())
             .env("FORGE_ROOT", forge_root)
             .env("FORGE_MODULE_ROOT", &module_dir)
             .env("FORGE_LIB", forge_root.join("Core/lib"))
@@ -226,19 +226,30 @@ fn collect_hook_prompts(handlers: &[&String], module_base: &Path) -> String {
 
 // -- Shared helpers --
 
-/// Resolve the forge root directory from environment or exe path.
+/// Resolve the forge root directory from environment, cwd, or exe path.
 fn resolve_forge_root() -> PathBuf {
-    let root = env::var("CLAUDE_PLUGIN_ROOT")
-        .or_else(|_| env::var("FORGE_ROOT"))
-        .unwrap_or_else(|_| {
-            let exe = env::current_exe().unwrap_or_default();
-            exe.ancestors()
-                .nth(3)
-                .unwrap_or(Path::new("."))
-                .to_string_lossy()
-                .into_owned()
-        });
-    PathBuf::from(root)
+    if let Ok(root) = env::var("CLAUDE_PLUGIN_ROOT") {
+        return PathBuf::from(root);
+    }
+    if let Ok(root) = env::var("FORGE_ROOT") {
+        return PathBuf::from(root);
+    }
+    if let Ok(root) = env::var("CLAUDE_PROJECT_ROOT") {
+        return PathBuf::from(root);
+    }
+    if let Ok(cwd) = env::current_dir() {
+        if cwd.join("defaults.yaml").exists() {
+            return cwd;
+        }
+    }
+    let exe = env::current_exe().unwrap_or_default();
+    PathBuf::from(
+        exe.ancestors()
+            .nth(4)
+            .unwrap_or(Path::new("."))
+            .to_string_lossy()
+            .into_owned(),
+    )
 }
 
 /// Load forge config (defaults.yaml + config.yaml overlay).
@@ -298,7 +309,7 @@ fn skill_load(args: &[String]) {
         .env("FORGE_LIB", forge_root.join("Core/lib"))
         .env("FORGE_USER_ROOT", &user_root)
         .stdout(Stdio::inherit())
-        .stderr(Stdio::null())
+        .stderr(Stdio::inherit())
         .status();
 
     match status {
