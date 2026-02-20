@@ -125,7 +125,7 @@ install-hooks:
 	events = { \
 	    "SessionStart": [ \
 	        {"hooks": [{"type": "command", "command": "dispatch SessionStart"}]}, \
-	        {"hooks": [{"type": "prompt", "command": "dispatch SessionStart --prompt"}]} \
+	        {"hooks": [{"type": "command", "command": "dispatch SessionStart --prompt"}]} \
 	    ], \
 	    "PreToolUse": [{"matcher": "", "hooks": [{"type": "command", "command": "dispatch PreToolUse"}]}], \
 	    "PostToolUse": [{"matcher": "", "hooks": [{"type": "command", "command": "dispatch PostToolUse"}]}], \
@@ -154,8 +154,7 @@ install-skills:
 	echo "  $$count skills installed to $(CLAUDE_SKILLS)"
 
 install-agents:
-	@mkdir -p $(CLAUDE_AGENTS)
-	@cd "$(MODULES)/forge-council" && "$(INSTALL_AGENTS)" agents --dst "$(CLAUDE_AGENTS)"
+	@"$(INSTALL_AGENTS)" "$(MODULES)/forge-council/agents" --scope all
 
 clean-plugins:
 	@command rm -rf "$(CLAUDE_SKILLS)" "$(CLAUDE_AGENTS)"

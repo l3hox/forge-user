@@ -2,7 +2,7 @@
   "hooks": {
     "SessionStart": [
       {"hooks": [{"type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/Core/bin/dispatch SessionStart"}]},
-      {"hooks": [{"type": "prompt", "command": "${CLAUDE_PLUGIN_ROOT}/Core/bin/dispatch SessionStart --prompt"}]}
+      {"hooks": [{"type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/Core/bin/dispatch SessionStart --prompt"}]}
     ],
     "PreToolUse": [
       {"matcher": "", "hooks": [{"type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/Core/bin/dispatch PreToolUse"}]}
