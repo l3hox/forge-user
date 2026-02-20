@@ -1,0 +1,41 @@
+# Core default configuration.
+# Override: create config.yaml (gitignored) with only the fields you want to change.
+
+skills:
+
+    claude:
+        DefensiveProgramming:
+        Git:
+        Init:
+        MarkdownLint:
+        Permissions:
+        ProjectManagement:
+        RustDevelopment:
+        Sessions:
+        Skills:
+        TestDrivenDevelopment:
+        Update:
+
+    gemini:
+        DefensiveProgramming:
+        GeminiModule:
+        Git:
+        Init:
+        MarkdownLint:
+        ProjectManagement:
+        RustDevelopment:
+        Skills:
+        TestDrivenDevelopment:
+        Update:
+
+    codex:
+        CodexModule:
+        DefensiveProgramming:
+        Git:
+        Init:
+        MarkdownLint:
+        ProjectManagement:
+        RustDevelopment:
+        Skills:
+        TestDrivenDevelopment:
+        Update:

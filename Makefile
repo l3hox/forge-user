@@ -20,7 +20,7 @@ OBSIDIAN_SRC  := $(shell find $(MODULES)/forge-obsidian/src -name '*.rs')
 LIB_SRC       := $(shell find $(MODULES)/forge-lib/src -name '*.rs' 2>/dev/null)
 
 .PHONY: all build install install-binaries install-hooks install-skills install-agents uninstall test check clean clean-plugins deps templates check-submodules lint security
-.PHONY: install-skills-core install-skills-council install-skills-obsidian install-skills-user
+.PHONY:
 .PHONY: validate prune
 
 # --- Submodule check ---
@@ -140,39 +140,18 @@ install-hooks:
 	f = open(sf, "w"); json.dump(s, f, indent=2); f.write("\n"); f.close()'
 	@echo "  hooks installed to .claude/settings.json"
 
-install-skills: install-skills-core install-skills-council install-skills-obsidian install-skills-user
-	@if [ -n "$(VAULT_SKILLS)" ] && [ -d "$(VAULT_SKILLS)" ]; then \
-	  for sd in "$(VAULT_SKILLS)"/*/; do \
-	    if [ -f "$$sd/SKILL.md" ]; then \
-	      s=$$(basename "$$sd"); \
-	      mkdir -p "$(CLAUDE_SKILLS)/$$s"; \
-	      command cp "$$sd"/*.md "$(CLAUDE_SKILLS)/$$s/" 2>/dev/null || true; \
-	      command cp "$$sd"/*.yaml "$(CLAUDE_SKILLS)/$$s/" 2>/dev/null || true; \
-	    fi; \
-	  done; \
+install-skills:
+	@mkdir -p $(CLAUDE_SKILLS)
+	@for m in $(if $(PATH_FILTER),$(PATH_FILTER),$(CORE) $(MODULES)/*); do \
+	  if [ -d "$$m/skills" ]; then \
+	    "$(INSTALL_SKILLS)" "$$m/skills" --provider claude --dst "$(CLAUDE_SKILLS)"; \
+	  fi; \
+	done
+	@if [ -z "$(PATH_FILTER)" ] && [ -n "$(VAULT_SKILLS)" ] && [ -d "$(VAULT_SKILLS)" ]; then \
+	  "$(INSTALL_SKILLS)" "$(VAULT_SKILLS)" --provider claude --dst "$(CLAUDE_SKILLS)"; \
 	fi
 	@count=$$(ls -d $(CLAUDE_SKILLS)/*/ 2>/dev/null | wc -l | tr -d ' '); \
 	echo "  $$count skills installed to $(CLAUDE_SKILLS)"
-
-install-skills-core:
-	@mkdir -p $(CLAUDE_SKILLS)
-	@for sd in "$(CORE)/skills"/*/; do \
-	  if [ -f "$$sd/SKILL.md" ]; then \
-	    s=$$(basename "$$sd"); \
-	    mkdir -p "$(CLAUDE_SKILLS)/$$s"; \
-	    command cp "$$sd"/*.md "$(CLAUDE_SKILLS)/$$s/" 2>/dev/null || true; \
-	    command cp "$$sd"/*.yaml "$(CLAUDE_SKILLS)/$$s/" 2>/dev/null || true; \
-	  fi; \
-	done
-
-install-skills-council:
-	@cd "$(MODULES)/forge-council" && "$(INSTALL_SKILLS)" skills --provider claude --dst "$(CLAUDE_SKILLS)"
-
-install-skills-obsidian:
-	@cd "$(MODULES)/forge-obsidian" && "$(INSTALL_SKILLS)" skills --provider claude --dst "$(CLAUDE_SKILLS)"
-
-install-skills-user:
-	@cd "$(MODULES)/forge-user" && "$(INSTALL_SKILLS)" skills --provider claude --dst "$(CLAUDE_SKILLS)"
 
 install-agents:
 	@mkdir -p $(CLAUDE_AGENTS)
