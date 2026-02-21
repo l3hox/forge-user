@@ -19,7 +19,7 @@ This environment has shell aliases that intercept common commands (`cd`, `cp`, `
 
 ## Structure
 
-Key directories — see [Architecture](Core/docs/Architecture.md) for the full tree:
+Key directories — see [Architecture](ARCHITECTURE.md) for the full tree:
 
 ```
 defaults.yaml                          # Module order + dispatch config (committed)
@@ -164,7 +164,7 @@ Forge-core dispatches hooks to modules in `defaults.yaml` order:
 | `forge-journals` | PreToolUse (Skill) | Journal conventions (backlog, effort logging, templates) |
 | `forge-reflect` | SessionStart, Stop, PreCompact | Surface digest (daily briefing data + Hook.md instruction), reflection enforcement |
 
-See [Architecture.md](Core/docs/Architecture.md) for dispatch flow diagram, 3-tier event check, Hook.md convention, and DCI (Dynamic Context Injection) details.
+See [Architecture.md](ARCHITECTURE.md) for dispatch flow diagram, 3-tier event check, Hook.md convention, and DCI (Dynamic Context Injection) details.
 
 ## Module Configuration
 

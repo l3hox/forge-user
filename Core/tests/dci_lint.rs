@@ -178,7 +178,7 @@ const GUIDE_SKILLS: &[&str] = &[
     "CreateSkill",
     "ModuleArchitect",
     "ExampleConventions",
-    "BuildHooks",
+    "BuildHook",
 ];
 
 fn is_guide_skill(path: &Path) -> bool {

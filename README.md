@@ -104,7 +104,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the module standard, skill authoring,
 
 ## Architecture
 
-See [Core/docs/Architecture.md](Core/docs/Architecture.md) for the full technical reference: dispatch flow, content delivery, DCI, config precedence, and module standard.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the full technical reference: dispatch flow, content delivery, DCI, config precedence, and module standard.
 
 ## License
 

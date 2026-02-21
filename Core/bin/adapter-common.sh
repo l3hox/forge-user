@@ -16,7 +16,8 @@
 : "${FORGE_ROOT:?adapter-common.sh: FORGE_ROOT must be set before sourcing}"
 
 YAML="${YAML:-$FORGE_ROOT/Core/bin/yaml}"
-source "$FORGE_ROOT/Core/lib/strip-front.sh"
+# strip_front: remove YAML frontmatter and first H1 from a markdown file
+strip_front() { strip-front "$1"; }
 
 # --- Config ---
 _CONFIG_FILE="${CONFIG_FILE:-$FORGE_ROOT/config.yaml}"

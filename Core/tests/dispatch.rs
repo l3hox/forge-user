@@ -89,7 +89,7 @@ fn skill_load_passes_env_vars() {
         "FORGE_MODULE_ROOT not set: {stdout}"
     );
     assert!(
-        stdout.contains(&format!("LIB={root}/Core/lib")),
+        stdout.contains(&format!("LIB={root}/Modules/forge-lib")),
         "FORGE_LIB not set: {stdout}"
     );
 }

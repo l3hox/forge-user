@@ -130,7 +130,7 @@ This exports:
 | Hook registration | `Core/hooks/hooks.json` | Registers events with Claude Code |
 | Module execution order | `defaults.yaml` | Controls which modules run and in what order |
 | Plugin manifest | `.claude-plugin/plugin.json` | Claude Code auto-discovery |
-| Shared libraries | `Core/lib/` | `strip-front.sh`, `ensure-built.sh` |
+| Shared libraries | `Modules/forge-lib/` | Rust binaries: `strip-front`, `install-skills`, `validate-module` |
 | forge-obsidian | `Modules/forge-obsidian/` | Obsidian vault conventions (SessionStart) |
 | forge-steering | `Modules/forge-steering/` | Behavioral steering rules (SessionStart) |
 | forge-avatar | `Modules/forge-avatar/` | Identity, preferences, goals (SessionStart) |

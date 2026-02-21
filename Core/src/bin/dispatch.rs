@@ -145,7 +145,7 @@ fn run_hooks(
             .stderr(Stdio::inherit())
             .env("FORGE_ROOT", forge_root)
             .env("FORGE_MODULE_ROOT", &module_dir)
-            .env("FORGE_LIB", forge_root.join("Core/lib"))
+            .env("FORGE_LIB", std::env::var("FORGE_LIB").unwrap_or_else(|_| forge_root.join("Modules/forge-lib").to_string_lossy().into_owned()))
             .env("FORGE_USER_ROOT", user_root)
             .spawn()
         else {
@@ -306,7 +306,7 @@ fn skill_load(args: &[String]) {
         .arg(&hook_script)
         .env("FORGE_ROOT", &forge_root)
         .env("FORGE_MODULE_ROOT", &module_dir)
-        .env("FORGE_LIB", forge_root.join("Core/lib"))
+        .env("FORGE_LIB", std::env::var("FORGE_LIB").unwrap_or_else(|_| forge_root.join("Modules/forge-lib").to_string_lossy().into_owned()))
         .env("FORGE_USER_ROOT", &user_root)
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit())

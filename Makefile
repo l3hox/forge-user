@@ -5,6 +5,9 @@ MODULES    := $(FORGE_ROOT)/Modules
 CORE       := $(FORGE_ROOT)/Core
 BIN_DIR    := $(HOME)/.local/bin
 
+# Module list from defaults.yaml (yq preferred, forge yaml as fallback)
+MODULE_LIST := $(shell yq '.modules[]' defaults.yaml 2>/dev/null || yaml list defaults.yaml modules 2>/dev/null)
+
 CLAUDE_SKILLS  := $(FORGE_ROOT)/.claude/skills
 CLAUDE_AGENTS  := $(FORGE_ROOT)/.claude/agents
 USER_ROOT      := $(shell awk '/^  root:/{gsub(/"/,"",$$2); if($$2!="") {print $$2; exit}}' config.yaml 2>/dev/null || true)
@@ -171,17 +174,18 @@ uninstall:
 # --- Test ---
 
 test:
-	@if [ -f $(MODULES)/forge-lib/Cargo.toml ]; then cargo test --manifest-path $(MODULES)/forge-lib/Cargo.toml; fi
 	cargo test --manifest-path $(CORE)/Cargo.toml
-	cargo test --manifest-path $(MODULES)/forge-tlp/Cargo.toml
-	cargo test --manifest-path $(MODULES)/forge-journals/Cargo.toml
-	cargo test --manifest-path $(MODULES)/forge-reflect/Cargo.toml
-	cargo test --manifest-path $(MODULES)/forge-obsidian/Cargo.toml
+	@for m in $(MODULE_LIST); do \
+	  if [ -f "$(MODULES)/$$m/Makefile" ] && grep -q '^test:' "$(MODULES)/$$m/Makefile" 2>/dev/null; then \
+	    echo "--- $$m ---"; \
+	    $(MAKE) -C "$(MODULES)/$$m" FORGE_LIB=$(MODULES)/forge-lib test || exit 1; \
+	  fi; \
+	done
 	@echo "=== Shell Tests ==="
-	@for m in $(MODULES)/*/; do \
-	  if [ -f "$$m/module.yaml" ] && [ -f "$$m/tests/test.sh" ]; then \
-	    echo "--- $$(basename $$m) ---"; \
-	    bash "$$m/tests/test.sh" || exit 1; \
+	@for m in $(MODULE_LIST); do \
+	  if [ -f "$(MODULES)/$$m/tests/test.sh" ]; then \
+	    echo "--- $$m ---"; \
+	    bash "$(MODULES)/$$m/tests/test.sh" || exit 1; \
 	  fi; \
 	done
 
@@ -229,10 +233,10 @@ check:
 
 validate:
 	@echo "=== Module Versions ==="
-	@for m in $(MODULES)/*/; do \
-	  if [ -f "$$m/module.yaml" ]; then \
-	    v=$$(awk '/^version:/{print $$2; exit}' "$$m/module.yaml"); \
-	    echo "  ok $$(basename $$m): $$v"; \
+	@for m in $(MODULE_LIST); do \
+	  if [ -f "$(MODULES)/$$m/module.yaml" ]; then \
+	    v=$$(awk '/^version:/{print $$2; exit}' "$(MODULES)/$$m/module.yaml"); \
+	    echo "  ok $$m: $$v"; \
 	  fi; \
 	done
 	@echo "=== Installed Skills ==="
@@ -258,16 +262,7 @@ validate:
 	  echo "  FAIL: no .claude/settings.json (run make install)"; \
 	fi
 	@echo "=== Lib Consistency ==="
-	@ref=$$(shasum -a 256 $(CORE)/lib/strip-front.sh | awk '{print $$1}'); \
-	for m in $(MODULES)/*/; do \
-	  if [ -f "$$m/lib/strip-front.sh" ]; then \
-	    h=$$(shasum -a 256 "$$m/lib/strip-front.sh" | awk '{print $$1}'); \
-	    if [ "$$h" != "$$ref" ]; then \
-	      echo "  DRIFT $$(basename $$m)/lib/strip-front.sh"; \
-	    fi; \
-	  fi; \
-	done; \
-	echo "  ok lib consistency (checked against Core/lib/)"
+	@echo "  ok (Core/lib removed — canonical source is Modules/forge-lib)"
 	@echo "=== Permission Sanity ==="
 	@if [ -f .claude/settings.local.json ]; then \
 	  python3 -c "\
@@ -330,11 +325,15 @@ deps:
 # --- Lint ---
 
 lint:
-	@echo "=== Rust (fmt + clippy) ==="
-	@for c in $(MODULES)/forge-lib/Cargo.toml $(CORE)/Cargo.toml $(MODULES)/forge-tlp/Cargo.toml $(MODULES)/forge-reflect/Cargo.toml $(MODULES)/forge-journals/Cargo.toml $(MODULES)/forge-obsidian/Cargo.toml; do \
-	  echo "  $$c"; \
-	  cargo fmt --manifest-path $$c --check && \
-	  cargo clippy --manifest-path $$c -- -D warnings; \
+	@echo "=== Core (fmt + clippy) ==="
+	cargo fmt --manifest-path $(CORE)/Cargo.toml --check
+	cargo clippy --manifest-path $(CORE)/Cargo.toml -- -D warnings
+	@echo "=== Modules ==="
+	@for m in $(MODULE_LIST); do \
+	  if [ -f "$(MODULES)/$$m/Makefile" ] && grep -q '^lint:' "$(MODULES)/$$m/Makefile" 2>/dev/null; then \
+	    echo "--- $$m ---"; \
+	    $(MAKE) -C "$(MODULES)/$$m" FORGE_LIB=$(MODULES)/forge-lib lint || exit 1; \
+	  fi; \
 	done
 	@echo "=== Shell (shellcheck) ==="
 	@if command -v shellcheck >/dev/null; then \
@@ -343,10 +342,10 @@ lint:
 	  echo "  SKIP shellcheck (not installed)"; \
 	fi
 	@echo "=== Markdown Schema (mdschema) ==="
-	@for m in $(MODULES)/*/; do \
-	  if grep -q 'lint-schema' "$$m/Makefile" 2>/dev/null; then \
-	    echo "  $$(basename $$m)"; \
-	    $(MAKE) -C "$$m" FORGE_LIB=$(MODULES)/forge-lib lint-schema; \
+	@for m in $(MODULE_LIST); do \
+	  if grep -q 'lint-schema' "$(MODULES)/$$m/Makefile" 2>/dev/null; then \
+	    echo "  $$m"; \
+	    $(MAKE) -C "$(MODULES)/$$m" FORGE_LIB=$(MODULES)/forge-lib lint-schema; \
 	  fi; \
 	done
 	@echo "=== Semgrep (OWASP) ==="
@@ -367,6 +366,9 @@ security:
 # --- Clean ---
 
 clean:
-	@for c in $(CORE) $(MODULES)/forge-lib $(MODULES)/forge-tlp $(MODULES)/forge-reflect $(MODULES)/forge-journals $(MODULES)/forge-obsidian; do \
-	  cargo clean --manifest-path $$c/Cargo.toml 2>/dev/null || true; \
+	cargo clean --manifest-path $(CORE)/Cargo.toml 2>/dev/null || true
+	@for m in $(MODULE_LIST); do \
+	  if [ -f "$(MODULES)/$$m/Makefile" ] && grep -q '^clean:' "$(MODULES)/$$m/Makefile" 2>/dev/null; then \
+	    $(MAKE) -C "$(MODULES)/$$m" FORGE_LIB=$(MODULES)/forge-lib clean; \
+	  fi; \
 	done

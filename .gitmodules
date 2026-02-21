@@ -37,9 +37,6 @@
 [submodule "Modules/forge-module"]
 	path = Modules/forge-module
 	url = https://github.com/N4M3Z/forge-module.git
-[submodule "Core/lib"]
-	path = Core/lib
-	url = https://github.com/N4M3Z/forge-lib.git
 [submodule "Modules/forge-lib"]
 	path = Modules/forge-lib
 	url = https://github.com/N4M3Z/forge-lib.git

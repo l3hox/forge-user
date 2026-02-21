@@ -22,11 +22,11 @@ Instructions for the AI when this skill activates.
 
 - `USE WHEN` in the description controls when the AI loads the full body
 - Lines starting with `` !` `` are DCI (Dynamic Context Injection) — executed at skill-load time
-- See [Architecture.md](Core/docs/Architecture.md#dci-dynamic-context-injection) for DCI details
+- See [Architecture.md](ARCHITECTURE.md#dci-dynamic-context-injection) for DCI details
 
 ## Creating a Module
 
-Modules are git submodules under `Modules/`. Each follows the [Module Standard](Core/docs/Architecture.md#module-standard):
+Modules are git submodules under `Modules/`. Each follows the [Module Standard](ARCHITECTURE.md#module-standard):
 
 ```
 module-name/
