@@ -22,7 +22,7 @@ This environment has shell aliases that intercept common commands (`cd`, `cp`, `
 Key directories — see [Architecture](Core/docs/Architecture.md) for the full tree:
 
 ```
-defaults.yaml                          # Module order + shared config (committed)
+defaults.yaml                          # Module order + dispatch config (committed)
 config.yaml                            # Local override — user.root, module list (gitignored)
 Core/                                  # Framework (Rust crate: yaml + dispatch binaries)
   hooks/hooks.json                     # Single entry point — all events → dispatch binary
@@ -131,7 +131,7 @@ Agent sync: `Hooks/sync-agents.sh` deploys Obsidian agents to `~/.claude/agents/
 
 ### Cross-Platform Env
 
-Use `eval "$(bash Core/bin/paths.sh)"` to resolve Forge paths (`FORGE_ROOT`, `FORGE_USER_ROOT`, `SAFE_READ_CMD`, `SAFE_WRITE_CMD`, `JOURNAL_DAILY_PATH`, `BACKLOG_PATH`, memory dirs) consistently across Claude Code, Codex, OpenCode, and standalone shell.
+Use `eval "$(bash Core/bin/paths.sh)"` to resolve Forge paths consistently across Claude Code, Codex, OpenCode, and standalone shell.
 
 ## Three-Layer Architecture
 
@@ -149,7 +149,7 @@ Identity tells the AI who it's working with. Behaviour modules enforce rules and
 
 `Core/hooks/hooks.json` is the **single entry point** — Claude Code routes all events to the `dispatch` binary, which reads `defaults.yaml` (or `config.yaml` override) and runs each module's hook scripts in order. Module-level `hooks.json` files exist for standalone plugin use (when a module is installed independently, not via forge-core).
 
-Dispatch passes env vars (`FORGE_ROOT`, `FORGE_MODULE_ROOT`, `FORGE_LIB`, `FORGE_USER_ROOT`) and pipes Claude Code's JSON payload to each module's `hooks/<event>.sh`. Output modes: **concatenate** (SessionStart, PreCompact), **gate** (PreToolUse, Stop — exit 2 blocks), **passive** (PostToolUse, SessionEnd — output discarded).
+Dispatch reads module order from `defaults.yaml` and pipes Claude Code's JSON payload to each module's `hooks/<event>.sh`. Output modes: **concatenate** (SessionStart, PreCompact), **gate** (PreToolUse, Stop — exit 2 blocks), **passive** (PostToolUse, SessionEnd — output discarded).
 
 ### Hook dispatch table
 
@@ -166,28 +166,30 @@ Forge-core dispatches hooks to modules in `defaults.yaml` order:
 
 See [Architecture.md](Core/docs/Architecture.md) for dispatch flow diagram, 3-tier event check, Hook.md convention, and DCI (Dynamic Context Injection) details.
 
-## Shared Configuration
+## Module Configuration
 
-`defaults.yaml`'s `shared:` section is the single source of truth for vault topology paths used by multiple modules (journal location, backlog, memory directories, safe-read command). Without it, each module would hardcode the same paths independently.
+Each Rust module loads config via forge-lib's deep merge: `defaults.yaml` (committed) merged with `config.yaml` (gitignored user override). Missing keys fall back to defaults. The merge is recursive — override only the fields you need.
 
 ```yaml
-# defaults.yaml
-shared:
-  commands:
-    safe_read: Modules/forge-tlp/bin/safe-read
-  journal:
-    daily: Resources/Journals/Daily/YYYY/MM/YYYY-MM-DD.md
+# Module defaults.yaml — committed, full schema with defaults
+user:
+  root: ""                    # relative to $HOME, or absolute. Empty = cwd.
+commands:
+  safe_read: Modules/forge-tlp/bin/safe-read
+memory:
+  imperatives: Orchestration/Memory/Imperatives
+  insights: Orchestration/Memory/Insights
+  ideas: Orchestration/Memory/Ideas
   backlog: Orchestration/Backlog.md
-  memory:
-    imperatives: Orchestration/Memory/Imperatives
-    insights: Orchestration/Memory/Insights
-    ideas: Orchestration/Memory/Ideas
-  models:
-    fast: sonnet       # most agents, default tier
-    strong: opus       # Opponent, high-stakes analysis
+journal:
+  daily: Resources/Journals/Daily/YYYY/MM/YYYY-MM-DD.md
+
+# Module config.yaml — gitignored, only overrides
+user:
+  root: Data/Vaults/Personal  # resolves to $HOME/Data/Vaults/Personal
 ```
 
-Config precedence (highest wins): module `config.yaml` (gitignored override) > `defaults.yaml shared:` > module `defaults.yaml` > compiled Default impl. When modifying module config structs, ensure shared fields appear in both the compiled `Default` impl and `defaults.yaml`, and are wired through `apply_shared()`. See [Architecture.md](Core/docs/Architecture.md#shared-configuration) for the full config discovery chain and merge mechanics.
+Config precedence (highest wins): module `config.yaml` > module `defaults.yaml` > compiled `Default` impl. Each module declares all its paths in its own `defaults.yaml` — no cross-module config dependencies.
 
 ## Module-Delivered Content
 
