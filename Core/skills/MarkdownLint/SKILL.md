@@ -19,7 +19,19 @@ Check TLP before reading:
 - AMBER: Use `safe-read` via Bash
 - RED: Refuse
 
-### Step 2: Identify protected zones
+### Step 2: Schema validation
+
+If `mdschema` is installed, look for a `.mdschema.yml` in the file's parent directory (for skills: `skills/.mdschema.yml`, for agents: `agents/.mdschema.yml`). If found, run:
+
+```bash
+mdschema check "<file>" --schema "<schema>"
+```
+
+Report any violations (missing frontmatter fields, heading level skips, depth exceeded). These are structural issues that formatting rules cannot auto-fix — present them to the user as findings.
+
+If `mdschema` is not installed or no schema exists, skip this step silently.
+
+### Step 3: Identify protected zones
 
 Before applying any rules, identify zones that MUST NOT be modified:
 
@@ -35,7 +47,7 @@ Before applying any rules, identify zones that MUST NOT be modified:
 
 Process only unprotected text spans.
 
-### Step 3: Apply formatting rules
+### Step 4: Apply formatting rules
 
 #### 3a: Backtick filenames
 
@@ -92,7 +104,7 @@ Never convert URLs already inside markdown links `[text](url)` or code blocks.
 - Single `#` H1 at document start (after frontmatter)
 - Flag but do not auto-fix if structure is ambiguous
 
-### Step 4: Special syntax recognition
+### Step 5: Special syntax recognition
 
 Do NOT lint these as errors:
 - `#tlp/red`, `#tlp/amber`, `#tlp/green`, `#tlp/clear` — valid TLP structural markers
@@ -101,7 +113,7 @@ Do NOT lint these as errors:
 - `> [!callout]` — valid Obsidian callout syntax
 - Dataview blocks (`dataview`, `dataviewjs`)
 
-### Step 5: Confirm changes
+### Step 6: Confirm changes
 
 Present a summary:
 - Count of backticked items by category (filenames, commands, tags, env vars)
@@ -111,7 +123,7 @@ Present a summary:
 
 Ask the user to confirm before writing.
 
-### Step 6: Write the corrected file
+### Step 7: Write the corrected file
 
 - AMBER: use `safe-write write` via Bash
 - GREEN/CLEAR: use Write tool directly

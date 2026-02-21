@@ -194,6 +194,7 @@ check:
 	@command -v git >/dev/null && echo "  ok git" || echo "  MISSING git"
 	@command -v gh >/dev/null && echo "  ok gh" || echo "  MISSING gh (brew install gh)"
 	@echo "=== Security Tools ==="
+	@command -v mdschema >/dev/null && echo "  ok mdschema" || echo "  MISSING mdschema (brew install jackchuka/tap/mdschema)"
 	@command -v shellcheck >/dev/null && echo "  ok shellcheck" || echo "  MISSING shellcheck (brew install shellcheck)"
 	@command -v semgrep >/dev/null && echo "  ok semgrep" || echo "  MISSING semgrep (brew install semgrep)"
 	@command -v trufflehog >/dev/null && echo "  ok trufflehog" || echo "  MISSING trufflehog (brew install trufflehog)"
@@ -315,6 +316,7 @@ deps:
 	fi
 	@echo "=== Security Tools ==="
 	@if command -v brew >/dev/null; then \
+	  command -v mdschema >/dev/null || { echo "  installing mdschema..."; brew install jackchuka/tap/mdschema; }; \
 	  command -v shellcheck >/dev/null || { echo "  installing shellcheck..."; brew install shellcheck; }; \
 	  command -v semgrep >/dev/null || { echo "  installing semgrep..."; brew install semgrep; }; \
 	  command -v trufflehog >/dev/null || { echo "  installing trufflehog..."; brew install trufflehog; }; \
@@ -340,6 +342,13 @@ lint:
 	else \
 	  echo "  SKIP shellcheck (not installed)"; \
 	fi
+	@echo "=== Markdown Schema (mdschema) ==="
+	@for m in $(MODULES)/*/; do \
+	  if grep -q 'lint-schema' "$$m/Makefile" 2>/dev/null; then \
+	    echo "  $$(basename $$m)"; \
+	    $(MAKE) -C "$$m" FORGE_LIB=$(MODULES)/forge-lib lint-schema; \
+	  fi; \
+	done
 	@echo "=== Semgrep (OWASP) ==="
 	@if command -v semgrep >/dev/null; then \
 	  semgrep scan --config=p/owasp-top-ten --metrics=off --quiet . || true; \
