@@ -52,15 +52,15 @@ enum OutputMode {
 
 fn event_to_hook_file(event: &str) -> Option<&'static str> {
     match event {
-        "SessionStart" => Some("session-start.sh"),
-        "PreToolUse" => Some("pre-tool-use.sh"),
-        "PostToolUse" => Some("post-tool-use.sh"),
-        "UserPromptSubmit" => Some("user-prompt-submit.sh"),
-        "Stop" => Some("stop.sh"),
-        "SubagentStop" => Some("subagent-stop.sh"),
-        "PreCompact" => Some("pre-compact.sh"),
-        "SessionEnd" => Some("session-end.sh"),
-        "Notification" => Some("notification.sh"),
+        "SessionStart" => Some("SessionStart.sh"),
+        "PreToolUse" => Some("PreToolUse.sh"),
+        "PostToolUse" => Some("PostToolUse.sh"),
+        "UserPromptSubmit" => Some("UserPromptSubmit.sh"),
+        "Stop" => Some("Stop.sh"),
+        "SubagentStop" => Some("SubagentStop.sh"),
+        "PreCompact" => Some("PreCompact.sh"),
+        "SessionEnd" => Some("SessionEnd.sh"),
+        "Notification" => Some("Notification.sh"),
         _ => None,
     }
 }
@@ -442,18 +442,18 @@ mod tests {
 
     #[test]
     fn event_to_hook_file_known_events() {
-        assert_eq!(event_to_hook_file("SessionStart"), Some("session-start.sh"));
-        assert_eq!(event_to_hook_file("PreToolUse"), Some("pre-tool-use.sh"));
-        assert_eq!(event_to_hook_file("PostToolUse"), Some("post-tool-use.sh"));
+        assert_eq!(event_to_hook_file("SessionStart"), Some("SessionStart.sh"));
+        assert_eq!(event_to_hook_file("PreToolUse"), Some("PreToolUse.sh"));
+        assert_eq!(event_to_hook_file("PostToolUse"), Some("PostToolUse.sh"));
         assert_eq!(
             event_to_hook_file("UserPromptSubmit"),
-            Some("user-prompt-submit.sh")
+            Some("UserPromptSubmit.sh")
         );
-        assert_eq!(event_to_hook_file("Stop"), Some("stop.sh"));
-        assert_eq!(event_to_hook_file("SubagentStop"), Some("subagent-stop.sh"));
-        assert_eq!(event_to_hook_file("PreCompact"), Some("pre-compact.sh"));
-        assert_eq!(event_to_hook_file("SessionEnd"), Some("session-end.sh"));
-        assert_eq!(event_to_hook_file("Notification"), Some("notification.sh"));
+        assert_eq!(event_to_hook_file("Stop"), Some("Stop.sh"));
+        assert_eq!(event_to_hook_file("SubagentStop"), Some("SubagentStop.sh"));
+        assert_eq!(event_to_hook_file("PreCompact"), Some("PreCompact.sh"));
+        assert_eq!(event_to_hook_file("SessionEnd"), Some("SessionEnd.sh"));
+        assert_eq!(event_to_hook_file("Notification"), Some("Notification.sh"));
     }
 
     #[test]
@@ -507,14 +507,14 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let hooks_dir = dir.path().join("hooks");
         fs::create_dir_all(&hooks_dir).unwrap();
-        fs::write(hooks_dir.join("session-start.sh"), "#!/bin/bash\n").unwrap();
+        fs::write(hooks_dir.join("SessionStart.sh"), "#!/bin/bash\n").unwrap();
 
         assert!(module_handles_event(
             dir.path(),
-            "session-start.sh",
+            "SessionStart.sh",
             "SessionStart"
         ));
-        assert!(!module_handles_event(dir.path(), "stop.sh", "Stop"));
+        assert!(!module_handles_event(dir.path(), "Stop.sh", "Stop"));
     }
 
     #[test]
@@ -523,7 +523,7 @@ mod tests {
         // Hook file exists...
         let hooks_dir = dir.path().join("hooks");
         fs::create_dir_all(&hooks_dir).unwrap();
-        fs::write(hooks_dir.join("session-start.sh"), "#!/bin/bash\n").unwrap();
+        fs::write(hooks_dir.join("SessionStart.sh"), "#!/bin/bash\n").unwrap();
 
         // ...but config.yaml disables all events
         fs::write(dir.path().join("config.yaml"), "events: []\n").unwrap();
@@ -531,7 +531,7 @@ mod tests {
         // Config is authoritative — even though hook file exists, events: [] disables
         assert!(!module_handles_event(
             dir.path(),
-            "session-start.sh",
+            "SessionStart.sh",
             "SessionStart"
         ));
     }
@@ -547,13 +547,13 @@ mod tests {
 
         assert!(module_handles_event(
             dir.path(),
-            "session-start.sh",
+            "SessionStart.sh",
             "SessionStart"
         ));
-        assert!(module_handles_event(dir.path(), "stop.sh", "Stop"));
+        assert!(module_handles_event(dir.path(), "Stop.sh", "Stop"));
         assert!(!module_handles_event(
             dir.path(),
-            "pre-tool-use.sh",
+            "PreToolUse.sh",
             "PreToolUse"
         ));
     }
@@ -570,12 +570,12 @@ mod tests {
 
         assert!(module_handles_event(
             dir.path(),
-            "pre-tool-use.sh",
+            "PreToolUse.sh",
             "PreToolUse"
         ));
         assert!(!module_handles_event(
             dir.path(),
-            "session-start.sh",
+            "SessionStart.sh",
             "SessionStart"
         ));
     }
