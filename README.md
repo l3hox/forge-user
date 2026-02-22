@@ -1,8 +1,8 @@
-# forge-core
+# forge-user
 
-Write your AI context once. Generate configs for any coding tool.
+Personal AI ecosystem — orchestration framework, module dispatch, vault integration.
 
-Forge-core is a framework for maintaining AI session context as plain markdown — editable in Obsidian, version-controlled in Git, and compiled into platform-specific configs for Claude Code, Cursor, Copilot, OpenCode, Codex, or whatever ships next.
+Write your AI context once. Generate configs for any coding tool. Forge is a framework for maintaining AI session context as plain markdown — editable in Obsidian, version-controlled in Git, and compiled into platform-specific configs for Claude Code, Cursor, Copilot, OpenCode, Codex, or whatever ships next.
 
 ## What It Does
 
@@ -17,8 +17,8 @@ Everything loads progressively — only ~30 tokens per module at session start, 
 ## Quickstart
 
 ```bash
-git clone --recursive https://github.com/N4M3Z/forge-core
-cd forge-core
+git clone --recursive https://github.com/N4M3Z/forge-user
+cd forge-user
 make deps                              # install Rust toolchain, check for gh
 make install                           # build all binaries (~3-5 min first time), symlink to ~/.local/bin
 
@@ -63,11 +63,15 @@ Create the file, restart Claude Code, and type "hello" — the Greet skill activ
 |--------|-------|---------|
 | [forge-avatar](Modules/forge-avatar/) | Identity | Digital avatar — preferences, goals, self-knowledge |
 | [forge-steering](Modules/forge-steering/) | Behaviour | AI Steering Rules (Statement/Bad/Correct format) |
-| [forge-obsidian](Modules/forge-obsidian/) | Behaviour | Obsidian vault conventions |
+| [forge-obsidian](Modules/forge-obsidian/) | Behaviour | Obsidian vault conventions + project lifecycle |
 | [forge-tlp](Modules/forge-tlp/) | Behaviour | Traffic Light Protocol — file access control (Rust) |
 | [forge-journals](Modules/forge-journals/) | Behaviour | Journal operations — daily plans, effort logging, timesheets (Rust) |
 | [forge-reflect](Modules/forge-reflect/) | Behaviour | Session reflection + memory enforcement (Rust) |
 | [forge-apple](Modules/forge-apple/) | Platform | Safari tab capture, Calendar + Reminders via ekctl (macOS) |
+| [forge-core](Modules/forge-core/) | Skills | Module building — skill/agent/module/hook scaffolding + operational tools |
+| [forge-dev](Modules/forge-dev/) | Skills | Developer discipline — code quality, testing, defensive programming, git |
+| [forge-learn](Modules/forge-learn/) | Skills | Learning progression — 7-level learning path with guided skills |
+| [forge-text](Modules/forge-text/) | Skills | Text processing — 12 utility skills for content transformation |
 
 Platform integrations for Microsoft 365, Google Workspace, and Proton Mail are scaffolded but not yet implemented.
 
