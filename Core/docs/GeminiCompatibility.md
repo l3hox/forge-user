@@ -50,4 +50,4 @@ Gemini correctly renders Unicode markers. Use them in your digests and reports t
 
 ## Module Development
 
-See `Core/skills/GeminiModule/SKILL.md` for expert guidance on building Gemini-optimized modules.
+See `Modules/forge-core/skills/BuildModule/Gemini.md` for guidance on building Gemini-optimized modules.

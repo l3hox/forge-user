@@ -122,9 +122,6 @@ collect_system_defaults() {
 discover_skills() {
   local -a skill_dirs=()
 
-  # Core skills
-  [ -d "$FORGE_ROOT/Core/skills" ] && skill_dirs+=("./Core/skills")
-
   # Read module list (config.yaml overrides defaults.yaml)
   local -a modules=()
   local mod_src="$_DEFAULTS_FILE"

@@ -1,2 +1,0 @@
-name: Update
-description: Regenerate platform config files from content. This skill should be used when the user asks to update adapters, regenerate configs, rebuild platform files, refresh adapter output, or run "forge update". Reads config.yaml and rebuilds from source content + SYSTEM defaults.

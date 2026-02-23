@@ -26,7 +26,6 @@ defaults.yaml                          # Module order + dispatch config (committ
 config.yaml                            # Local override — user.root, module list (gitignored)
 Core/                                  # Framework (Rust crate: yaml + dispatch binaries)
   hooks/hooks.json                     # Single entry point — all events → dispatch binary
-  skills/                              # Core skills: /Init, /Update, /Skills
 Modules/                               # Git submodules (each independently clonable)
 Hooks/                                 # User utilities — gitignored
 Adapters/                              # GENERATED platform configs — never edit directly
