@@ -18,7 +18,6 @@ INSTALL_AGENTS := $(MODULES)/forge-lib/target/release/install-agents
 CORE_SRC      := $(shell find $(CORE)/src -name '*.rs')
 TLP_SRC       := $(shell find $(MODULES)/forge-tlp/src -name '*.rs')
 REFLECT_SRC   := $(shell find $(MODULES)/forge-reflect/src -name '*.rs')
-JOURNALS_SRC  := $(shell find $(MODULES)/forge-journals/src -name '*.rs')
 OBSIDIAN_SRC  := $(shell find $(MODULES)/forge-obsidian/src -name '*.rs')
 LIB_SRC       := $(shell find $(MODULES)/forge-lib/src -name '*.rs' 2>/dev/null)
 
@@ -57,9 +56,6 @@ $(MODULES)/forge-reflect/target/release/insight \
 $(MODULES)/forge-reflect/target/release/surface: $(MODULES)/forge-reflect/Cargo.toml $(REFLECT_SRC)
 	cargo build --release --manifest-path $(MODULES)/forge-reflect/Cargo.toml
 
-$(MODULES)/forge-journals/target/release/build-templates: $(MODULES)/forge-journals/Cargo.toml $(JOURNALS_SRC)
-	cargo build --release --manifest-path $(MODULES)/forge-journals/Cargo.toml
-
 $(MODULES)/forge-obsidian/target/release/obsidian-base: $(MODULES)/forge-obsidian/Cargo.toml $(OBSIDIAN_SRC)
 	cargo build --release --manifest-path $(MODULES)/forge-obsidian/Cargo.toml
 
@@ -78,7 +74,6 @@ build: check-submodules $(CORE)/target/release/yaml \
        $(MODULES)/forge-reflect/target/release/reflect \
        $(MODULES)/forge-reflect/target/release/insight \
        $(MODULES)/forge-reflect/target/release/surface \
-       $(MODULES)/forge-journals/target/release/build-templates \
        $(MODULES)/forge-obsidian/target/release/obsidian-base \
        $(MODULES)/forge-lib/target/release/strip-front \
        $(MODULES)/forge-lib/target/release/install-agents \
@@ -90,10 +85,8 @@ check-submodules:
 
 # --- Templates (post-build) ---
 
-templates: $(MODULES)/forge-journals/target/release/build-templates $(MODULES)/forge-tlp/target/release/safe-read
-	FORGE_MODULE_ROOT="$(MODULES)/forge-journals" \
-	FORGE_ROOT="$(FORGE_ROOT)" \
-	  $< --safe-read $(MODULES)/forge-tlp/target/release/safe-read
+templates:
+	@echo "  templates: skipped (forge-journals not available)"
 
 # --- Install ---
 
@@ -111,7 +104,6 @@ install-binaries:
 	@ln -sf $(MODULES)/forge-reflect/target/release/insight     $(BIN_DIR)/insight
 	@ln -sf $(MODULES)/forge-reflect/target/release/reflect     $(BIN_DIR)/reflect
 	@ln -sf $(MODULES)/forge-reflect/target/release/surface     $(BIN_DIR)/surface
-	@ln -sf $(MODULES)/forge-journals/target/release/build-templates $(BIN_DIR)/build-templates
 	@ln -sf $(MODULES)/forge-obsidian/target/release/obsidian-base  $(BIN_DIR)/obsidian-base
 	@ln -sf $(MODULES)/forge-lib/target/release/strip-front        $(BIN_DIR)/strip-front
 	@ln -sf $(MODULES)/forge-lib/target/release/install-agents     $(BIN_DIR)/install-agents
@@ -166,7 +158,7 @@ clean-plugins:
 # --- Uninstall ---
 
 uninstall:
-	@for b in yaml dispatch safe-read safe-write blind-metadata tlp-guard reflect insight surface build-templates obsidian-base strip-front install-agents install-skills validate-module; do \
+	@for b in yaml dispatch safe-read safe-write blind-metadata tlp-guard reflect insight surface obsidian-base strip-front install-agents install-skills validate-module; do \
 	  if [ -L "$(BIN_DIR)/$$b" ]; then command rm -f "$(BIN_DIR)/$$b"; echo "  removed $$b"; fi; \
 	done
 	@echo "Uninstalled from $(BIN_DIR)"
@@ -204,11 +196,11 @@ check:
 	@command -v trufflehog >/dev/null && echo "  ok trufflehog" || echo "  MISSING trufflehog (brew install trufflehog)"
 	@command -v bandit >/dev/null && echo "  ok bandit" || echo "  MISSING bandit (pipx install bandit)"
 	@echo "=== Binaries ==="
-	@for b in yaml dispatch safe-read safe-write blind-metadata tlp-guard reflect insight surface build-templates obsidian-base strip-front install-agents install-skills validate-module; do \
+	@for b in yaml dispatch safe-read safe-write blind-metadata tlp-guard reflect insight surface obsidian-base strip-front install-agents install-skills validate-module; do \
 	  command -v $$b >/dev/null && echo "  ok $$b" || echo "  MISSING $$b (run make install)"; \
 	done
 	@echo "=== Modules ==="
-	@for m in forge-obsidian forge-steering forge-avatar forge-tlp forge-journals forge-reflect; do \
+	@for m in forge-obsidian forge-steering forge-avatar forge-tlp forge-reflect; do \
 	  test -f $(MODULES)/$$m/module.yaml && echo "  ok $$m" || echo "  MISSING $$m"; \
 	done
 	@echo "=== Skill Discovery ==="
