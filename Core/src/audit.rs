@@ -79,6 +79,46 @@ pub fn format_blocked_commands(entries: &[AuditEntry], max_items: usize) -> Opti
     Some(out)
 }
 
+/// Read safety-net audit logs from the last 24h and format blocked commands.
+///
+/// Performs I/O: reads `~/.cc-safety-net/logs/*.jsonl`, filters by modification
+/// time, parses entries, and returns a formatted summary section.
+pub fn recent_blocked_commands(max_items: usize) -> Option<String> {
+    let home = std::env::var("HOME").ok()?;
+    let log_dir = std::path::Path::new(&home).join(".cc-safety-net/logs");
+    if !log_dir.is_dir() {
+        return None;
+    }
+
+    let cutoff = std::time::SystemTime::now() - std::time::Duration::from_secs(24 * 3600);
+    let mut all_content = String::new();
+
+    let dir_entries = std::fs::read_dir(&log_dir).ok()?;
+    for entry in dir_entries.flatten() {
+        let path = entry.path();
+        if path.extension().is_none_or(|e| e != "jsonl") {
+            continue;
+        }
+        let Some(modified) = std::fs::metadata(&path)
+            .ok()
+            .and_then(|m| m.modified().ok())
+        else {
+            continue;
+        };
+        if modified > cutoff {
+            if let Ok(content) = std::fs::read_to_string(&path) {
+                all_content.push_str(&content);
+                if !content.ends_with('\n') {
+                    all_content.push('\n');
+                }
+            }
+        }
+    }
+
+    let entries = parse_entries(&all_content);
+    format_blocked_commands(&entries, max_items)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

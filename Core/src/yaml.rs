@@ -14,6 +14,10 @@ use std::path::{Path, PathBuf};
 ///
 /// Tries `config.yaml` first, then `defaults.yaml`. Returns an error
 /// if neither exists or if parsing fails.
+///
+/// NOTE: This does NOT merge — it picks one file. For deep-merge semantics
+/// (config.yaml overrides only specified keys), use `forge_lib::sidecar`'s
+/// `load_yaml_file` + `merge_values` instead.
 pub fn load_config<T: DeserializeOwned>(dir: &Path) -> Result<T, String> {
     let config_path = if dir.join("config.yaml").exists() {
         dir.join("config.yaml")
