@@ -24,3 +24,9 @@ Vaults/*
 .opencode/
 .codex/
 .gemini/
+
+# c0ntextkeeper archives
+.c0ntextkeeper/
+# Or selectively ignore:
+# .c0ntextkeeper/archive/sessions/
+# .c0ntextkeeper/logs/
