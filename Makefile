@@ -1,4 +1,7 @@
 # Forge Framework — build, install, and test
+#
+# Hard dependency: forge-lib (always present).
+# All other Rust modules are optional — build/install only if checked out.
 
 FORGE_ROOT := $(CURDIR)
 MODULES    := $(FORGE_ROOT)/Modules
@@ -15,21 +18,56 @@ VAULT_SKILLS   := $(if $(USER_ROOT),$(FORGE_ROOT)/$(USER_ROOT)/Orchestration/Ski
 INSTALL_SKILLS := $(MODULES)/forge-lib/target/release/install-skills
 INSTALL_AGENTS := $(MODULES)/forge-lib/target/release/install-agents
 
-CORE_SRC      := $(shell find $(CORE)/src -name '*.rs')
-TLP_SRC       := $(shell find $(MODULES)/forge-tlp/src -name '*.rs')
-REFLECT_SRC   := $(shell find $(MODULES)/forge-reflect/src -name '*.rs')
-OBSIDIAN_SRC  := $(shell find $(MODULES)/forge-obsidian/src -name '*.rs')
-LIB_SRC       := $(shell find $(MODULES)/forge-lib/src -name '*.rs' 2>/dev/null)
+# --- Source tracking (Core + forge-lib: always present) ---
+
+CORE_SRC := $(shell find $(CORE)/src -name '*.rs')
+LIB_SRC  := $(shell find $(MODULES)/forge-lib/src -name '*.rs' 2>/dev/null)
+
+# --- Optional Rust module discovery ---
+# Each block: source tracking + build target accumulation.
+# Only evaluated when the module is checked out (Cargo.toml exists).
+
+OPTIONAL_BUILD :=
+
+ifneq ($(wildcard $(MODULES)/forge-tlp/Cargo.toml),)
+TLP_SRC := $(shell find $(MODULES)/forge-tlp/src -name '*.rs')
+OPTIONAL_BUILD += $(MODULES)/forge-tlp/target/release/safe-read \
+                  $(MODULES)/forge-tlp/target/release/safe-write \
+                  $(MODULES)/forge-tlp/target/release/blind-metadata \
+                  $(MODULES)/forge-tlp/target/release/tlp-guard
+endif
+
+ifneq ($(wildcard $(MODULES)/forge-reflect/Cargo.toml),)
+REFLECT_SRC := $(shell find $(MODULES)/forge-reflect/src -name '*.rs')
+OPTIONAL_BUILD += $(MODULES)/forge-reflect/target/release/reflect \
+                  $(MODULES)/forge-reflect/target/release/insight \
+                  $(MODULES)/forge-reflect/target/release/surface
+endif
+
+ifneq ($(wildcard $(MODULES)/forge-journals/Cargo.toml),)
+JOURNALS_SRC := $(shell find $(MODULES)/forge-journals/src -name '*.rs')
+OPTIONAL_BUILD += $(MODULES)/forge-journals/target/release/build-templates
+endif
+
+ifneq ($(wildcard $(MODULES)/forge-obsidian/Cargo.toml),)
+OBSIDIAN_SRC := $(shell find $(MODULES)/forge-obsidian/src -name '*.rs')
+OPTIONAL_BUILD += $(MODULES)/forge-obsidian/target/release/obsidian-base
+endif
+
+ifneq ($(wildcard $(MODULES)/forge-steering/Cargo.toml),)
+STEERING_SRC := $(shell find $(MODULES)/forge-steering/src -name '*.rs')
+OPTIONAL_BUILD += $(MODULES)/forge-steering/target/release/dispatch
+endif
 
 .PHONY: all build install install-binaries install-hooks install-skills install-agents uninstall test check clean clean-plugins deps templates check-submodules lint security
 .PHONY:
 .PHONY: validate prune
 
 # --- Submodule check ---
-# Detect empty module directories from a non-recursive git clone.
+# Only forge-lib is required. All other modules are optional.
 
 define check_submodules
-	@if [ ! -f "$(MODULES)/forge-tlp/Cargo.toml" ]; then \
+	@if [ ! -f "$(MODULES)/forge-lib/Cargo.toml" ]; then \
 	  echo ""; \
 	  echo "ERROR: Git submodules are not initialized."; \
 	  echo "Run: git submodule update --init --recursive"; \
@@ -42,51 +80,69 @@ all: build
 
 # --- Build (with source-level dependency tracking) ---
 
-$(CORE)/target/release/yaml $(CORE)/target/release/dispatch: $(CORE)/Cargo.toml $(CORE_SRC)
+# Core (always present)
+$(CORE)/target/release/yaml: $(CORE)/Cargo.toml $(CORE_SRC)
 	cargo build --release --manifest-path $(CORE)/Cargo.toml
 
-$(MODULES)/forge-tlp/target/release/safe-read \
-$(MODULES)/forge-tlp/target/release/safe-write \
-$(MODULES)/forge-tlp/target/release/blind-metadata \
-$(MODULES)/forge-tlp/target/release/tlp-guard: $(MODULES)/forge-tlp/Cargo.toml $(TLP_SRC)
-	cargo build --release --manifest-path $(MODULES)/forge-tlp/Cargo.toml
-
-$(MODULES)/forge-reflect/target/release/reflect \
-$(MODULES)/forge-reflect/target/release/insight \
-$(MODULES)/forge-reflect/target/release/surface: $(MODULES)/forge-reflect/Cargo.toml $(REFLECT_SRC)
-	cargo build --release --manifest-path $(MODULES)/forge-reflect/Cargo.toml
-
-$(MODULES)/forge-obsidian/target/release/obsidian-base: $(MODULES)/forge-obsidian/Cargo.toml $(OBSIDIAN_SRC)
-	cargo build --release --manifest-path $(MODULES)/forge-obsidian/Cargo.toml
-
+# forge-lib (always present)
 $(MODULES)/forge-lib/target/release/strip-front \
 $(MODULES)/forge-lib/target/release/install-agents \
 $(MODULES)/forge-lib/target/release/install-skills \
 $(MODULES)/forge-lib/target/release/validate-module: $(MODULES)/forge-lib/Cargo.toml $(LIB_SRC)
 	$(MAKE) -C $(MODULES)/forge-lib build
 
-build: check-submodules $(CORE)/target/release/yaml \
-       $(CORE)/target/release/dispatch \
-       $(MODULES)/forge-tlp/target/release/safe-read \
-       $(MODULES)/forge-tlp/target/release/safe-write \
-       $(MODULES)/forge-tlp/target/release/blind-metadata \
-       $(MODULES)/forge-tlp/target/release/tlp-guard \
-       $(MODULES)/forge-reflect/target/release/reflect \
-       $(MODULES)/forge-reflect/target/release/insight \
-       $(MODULES)/forge-reflect/target/release/surface \
-       $(MODULES)/forge-obsidian/target/release/obsidian-base \
+# Optional Rust modules (build rules only defined when module is present)
+
+ifneq ($(wildcard $(MODULES)/forge-tlp/Cargo.toml),)
+$(MODULES)/forge-tlp/target/release/safe-read \
+$(MODULES)/forge-tlp/target/release/safe-write \
+$(MODULES)/forge-tlp/target/release/blind-metadata \
+$(MODULES)/forge-tlp/target/release/tlp-guard: $(MODULES)/forge-tlp/Cargo.toml $(TLP_SRC)
+	cargo build --release --manifest-path $(MODULES)/forge-tlp/Cargo.toml
+endif
+
+ifneq ($(wildcard $(MODULES)/forge-reflect/Cargo.toml),)
+$(MODULES)/forge-reflect/target/release/reflect \
+$(MODULES)/forge-reflect/target/release/insight \
+$(MODULES)/forge-reflect/target/release/surface: $(MODULES)/forge-reflect/Cargo.toml $(REFLECT_SRC)
+	cargo build --release --manifest-path $(MODULES)/forge-reflect/Cargo.toml
+endif
+
+ifneq ($(wildcard $(MODULES)/forge-journals/Cargo.toml),)
+$(MODULES)/forge-journals/target/release/build-templates: $(MODULES)/forge-journals/Cargo.toml $(JOURNALS_SRC)
+	cargo build --release --manifest-path $(MODULES)/forge-journals/Cargo.toml
+endif
+
+ifneq ($(wildcard $(MODULES)/forge-obsidian/Cargo.toml),)
+$(MODULES)/forge-obsidian/target/release/obsidian-base: $(MODULES)/forge-obsidian/Cargo.toml $(OBSIDIAN_SRC)
+	cargo build --release --manifest-path $(MODULES)/forge-obsidian/Cargo.toml
+endif
+
+ifneq ($(wildcard $(MODULES)/forge-steering/Cargo.toml),)
+$(MODULES)/forge-steering/target/release/dispatch: $(MODULES)/forge-steering/Cargo.toml $(STEERING_SRC)
+	cargo build --release --manifest-path $(MODULES)/forge-steering/Cargo.toml
+endif
+
+build: check-submodules \
+       $(CORE)/target/release/yaml \
        $(MODULES)/forge-lib/target/release/strip-front \
        $(MODULES)/forge-lib/target/release/install-agents \
        $(MODULES)/forge-lib/target/release/install-skills \
-       $(MODULES)/forge-lib/target/release/validate-module
+       $(MODULES)/forge-lib/target/release/validate-module \
+       $(OPTIONAL_BUILD)
 
 check-submodules:
 	$(check_submodules)
 
-# --- Templates (post-build) ---
+# --- Templates (post-build, delegated to modules) ---
 
 templates:
-	@echo "  templates: skipped (forge-journals not available)"
+	@for m in $(MODULE_LIST); do \
+	  if [ -f "$(MODULES)/$$m/Makefile" ] && grep -q '^templates:' "$(MODULES)/$$m/Makefile" 2>/dev/null; then \
+	    echo "--- $$m ---"; \
+	    $(MAKE) -C "$(MODULES)/$$m" FORGE_LIB=$(MODULES)/forge-lib FORGE_ROOT=$(FORGE_ROOT) templates || exit 1; \
+	  fi; \
+	done
 
 # --- Install ---
 
@@ -96,19 +152,22 @@ install: build install-binaries install-hooks install-skills install-agents temp
 install-binaries:
 	@mkdir -p $(BIN_DIR)
 	@ln -sf $(CORE)/target/release/yaml               $(BIN_DIR)/yaml
-	@ln -sf $(CORE)/target/release/dispatch            $(BIN_DIR)/dispatch
-	@ln -sf $(MODULES)/forge-tlp/target/release/safe-read       $(BIN_DIR)/safe-read
-	@ln -sf $(MODULES)/forge-tlp/target/release/safe-write      $(BIN_DIR)/safe-write
-	@ln -sf $(MODULES)/forge-tlp/target/release/blind-metadata  $(BIN_DIR)/blind-metadata
-	@ln -sf $(MODULES)/forge-tlp/target/release/tlp-guard       $(BIN_DIR)/tlp-guard
-	@ln -sf $(MODULES)/forge-reflect/target/release/insight     $(BIN_DIR)/insight
-	@ln -sf $(MODULES)/forge-reflect/target/release/reflect     $(BIN_DIR)/reflect
-	@ln -sf $(MODULES)/forge-reflect/target/release/surface     $(BIN_DIR)/surface
-	@ln -sf $(MODULES)/forge-obsidian/target/release/obsidian-base  $(BIN_DIR)/obsidian-base
+	@if [ -f "$(MODULES)/forge-steering/target/release/dispatch" ]; then \
+	  ln -sf $(MODULES)/forge-steering/target/release/dispatch $(BIN_DIR)/dispatch; \
+	fi
 	@ln -sf $(MODULES)/forge-lib/target/release/strip-front        $(BIN_DIR)/strip-front
 	@ln -sf $(MODULES)/forge-lib/target/release/install-agents     $(BIN_DIR)/install-agents
 	@ln -sf $(MODULES)/forge-lib/target/release/install-skills     $(BIN_DIR)/install-skills
 	@ln -sf $(MODULES)/forge-lib/target/release/validate-module    $(BIN_DIR)/validate-module
+	@for pair in \
+	  "forge-tlp:safe-read" "forge-tlp:safe-write" "forge-tlp:blind-metadata" "forge-tlp:tlp-guard" \
+	  "forge-reflect:insight" "forge-reflect:reflect" "forge-reflect:surface" \
+	  "forge-journals:build-templates" \
+	  "forge-obsidian:obsidian-base"; do \
+	  mod=$${pair%%:*}; bin=$${pair#*:}; \
+	  src="$(MODULES)/$$mod/target/release/$$bin"; \
+	  if [ -f "$$src" ]; then ln -sf "$$src" "$(BIN_DIR)/$$bin"; fi; \
+	done
 	@echo "  binaries symlinked to $(BIN_DIR)"
 
 install-hooks:
@@ -119,8 +178,7 @@ install-hooks:
 	s = json.load(open(sf)) if os.path.exists(sf) else {}; \
 	events = { \
 	    "SessionStart": [ \
-	        {"hooks": [{"type": "command", "command": "dispatch SessionStart"}]}, \
-	        {"hooks": [{"type": "command", "command": "dispatch SessionStart --prompt"}]} \
+	        {"hooks": [{"type": "command", "command": "dispatch SessionStart"}]} \
 	    ], \
 	    "PreToolUse": [{"matcher": "", "hooks": [{"type": "command", "command": "dispatch PreToolUse"}]}], \
 	    "PostToolUse": [{"matcher": "", "hooks": [{"type": "command", "command": "dispatch PostToolUse"}]}], \
@@ -149,7 +207,11 @@ install-skills:
 	echo "  $$count skills installed to $(CLAUDE_SKILLS)"
 
 install-agents:
-	@"$(INSTALL_AGENTS)" "$(MODULES)/forge-council/agents" --scope all
+	@if [ -d "$(MODULES)/forge-council/agents" ]; then \
+	  "$(INSTALL_AGENTS)" "$(MODULES)/forge-council/agents" --scope all; \
+	else \
+	  echo "  agents: skipped (forge-council not available)"; \
+	fi
 
 clean-plugins:
 	@command rm -rf "$(CLAUDE_SKILLS)" "$(CLAUDE_AGENTS)"
@@ -200,8 +262,8 @@ check:
 	  command -v $$b >/dev/null && echo "  ok $$b" || echo "  MISSING $$b (run make install)"; \
 	done
 	@echo "=== Modules ==="
-	@for m in forge-obsidian forge-steering forge-avatar forge-tlp forge-reflect; do \
-	  test -f $(MODULES)/$$m/module.yaml && echo "  ok $$m" || echo "  MISSING $$m"; \
+	@for m in $(MODULE_LIST); do \
+	  if [ -f "$(MODULES)/$$m/module.yaml" ]; then echo "  ok $$m"; else echo "  MISSING $$m"; fi; \
 	done
 	@echo "=== Skill Discovery ==="
 	@if [ -d $(CLAUDE_SKILLS) ]; then \
@@ -334,6 +396,12 @@ lint:
 	  echo "  SKIP shellcheck (not installed)"; \
 	fi
 	@echo "=== Markdown Schema (mdschema) ==="
+	@if command -v mdschema >/dev/null 2>&1; then \
+	  if [ -f .mdschema ]; then \
+	    echo "  root (.mdschema)"; \
+	    mdschema check "*.md" --schema .mdschema; \
+	  fi; \
+	fi
 	@for m in $(MODULE_LIST); do \
 	  if grep -q 'lint-schema' "$(MODULES)/$$m/Makefile" 2>/dev/null; then \
 	    echo "  $$m"; \

@@ -42,14 +42,7 @@ Vaults/Personal/                       # Main Obsidian vault (OPERA) — gitigno
 
 ## TLP
 
-Three-layer enforcement: `.claudeignore` hard-blocks RED, `tlp-guard` hook blocks RED and AMBER reads, `safe-read` binary strips inline `#tlp/red` sections. Per-vault `.tlp` defines path defaults (first match wins, unlisted = AMBER); frontmatter `tlp:` overrides.
-
-| Level | Read | Edit/Write |
-|-------|------|------------|
-| RED | Blocked — no access | `blind-metadata` (frontmatter only) |
-| AMBER | `safe-read` via Bash | `safe-write edit`, `safe-write insert`, or `safe-write write` via Bash |
-| GREEN | Open | Open |
-| CLEAR | Open | Open |
+File access control provided by forge-tlp when installed. Rules injected at SessionStart; see `/TLP` skill for details.
 
 ## Tools
 
@@ -62,7 +55,7 @@ CLI tools available via Bash (zero tokens until invoked, prefer over MCP). Modul
 | `blind-metadata` | forge-tlp | Edit frontmatter on RED files without reading content |
 | `obsidian-base` | forge-obsidian | Resolve Obsidian Base files (.base) to JSONL |
 | `build-templates` | forge-journals | Merge SYSTEM + USER journal templates |
-| `surface` | forge-reflect | Session digest (auto-invoked at SessionStart) |
+| `surface` | forge-reflect | Session digest (auto-invoked at PostToolUse on journals skills) |
 | `insight`, `reflect` | forge-reflect | Session reflection enforcement (auto-invoked at Stop) |
 
 Personal tools (not committed): See `TOOLS.md` (gitignored) for local tool catalog including ekctl, himalaya, m365, and other user-specific utilities.
@@ -72,6 +65,8 @@ Personal tools (not committed): See `TOOLS.md` (gitignored) for local tool catal
 Run `make deps && make install` to build all binaries and symlink to `~/.local/bin`. See [README](README.md) for full build commands and [CONTRIBUTING](CONTRIBUTING.md) for testing.
 
 ### Forge Modules (Rust, built by `make install`)
+
+Only forge-lib is a hard dependency. All other Rust modules are optional — `make install` builds and symlinks them only if checked out.
 
 | Module | Binaries | Purpose |
 |--------|----------|---------|
@@ -97,12 +92,12 @@ make test                     # all Rust tests
 make lint                     # cargo fmt --check + clippy (all crates) + shellcheck + semgrep OWASP
 make security                 # semgrep OWASP + trufflehog secret scan
 make check                    # dry-run audit (prerequisites, binaries, modules, skills)
-make templates                # rebuild journal templates (after forge-journals changes)
+make templates                # rebuild templates (delegated to modules)
 make uninstall                # remove symlinks from ~/.local/bin
 make clean                    # remove all build artifacts
 ```
 
-Individual module tests:
+Individual module tests (when the module is checked out — `make test` handles delegation automatically):
 
 ```bash
 cargo test --manifest-path Core/Cargo.toml                     # yaml, dispatch, project
@@ -159,11 +154,11 @@ Forge-core dispatches hooks to modules in `defaults.yaml` order:
 | `forge-obsidian` | SessionStart | Vault conventions (wikilinks, tags, vault operations) |
 | `forge-steering` | SessionStart | AI Steering Rules (Statement/Bad/Correct behavioural guardrails) |
 | `forge-avatar` | SessionStart | Identity context (preferences, goals, digital avatar) |
-| `forge-tlp` | PreToolUse (Read\|Edit\|Write) | File access control (blocks RED/AMBER reads) |
+| `forge-tlp` | SessionStart, PreToolUse (Read\|Edit\|Write) | TLP rules injection + file access control (blocks RED/AMBER reads) |
 | `forge-journals` | PreToolUse (Skill) | Journal conventions (backlog, effort logging, templates) |
-| `forge-reflect` | SessionStart, Stop, PreCompact | Surface digest (daily briefing data + Hook.md instruction), reflection enforcement |
+| `forge-reflect` | PostToolUse, Stop, PreCompact | Surface digest (user-visible via systemMessage), reflection enforcement |
 
-See [Architecture.md](ARCHITECTURE.md) for dispatch flow diagram, 3-tier event check, Hook.md convention, and DCI (Dynamic Context Injection) details.
+See [Architecture.md](ARCHITECTURE.md) for dispatch flow diagram, 3-tier event check, and DCI (Dynamic Context Injection) details.
 
 ## Module Configuration
 
@@ -209,5 +204,5 @@ If a module isn't installed, its rules simply don't apply. See each module's ski
 ## Known Issues
 
 1. **Do not symlink plugins into the cache**: Claude Code periodically wipes `~/.claude/plugins/cache/`, destroying symlinks and replacing them with directory copies. The `.claude-plugin/plugin.json` at project root auto-discovers forge-core. Production: push to GitHub → marketplace → `/plugin install`.
-2. **Obsidian Linter auto-formats frontmatter**: After safe-reading an AMBER file, the Linter may reformat it (quotes, field order, timestamps). This causes "file modified since read" errors with the Edit tool. **Fix**: Use `safe-write edit` or `safe-write write` via Bash instead of the Edit/Write tools for AMBER files. `safe-write` preserves hidden `#tlp/red` blocks and redacted secrets during writes.
+2. **Obsidian Linter auto-formats frontmatter**: The Linter may reformat files between read and write (quotes, field order, timestamps), causing "file modified since read" errors with the Edit tool. For files with hidden content, forge-tlp provides `safe-write` which handles this automatically.
 3. **Shell aliases break non-interactive commands**: See **Shell** section at top for full table. `cd`, `cp`, `mv`, `rm` are all aliased. Use `command` prefix.

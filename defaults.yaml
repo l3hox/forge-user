@@ -34,7 +34,7 @@ modules:
   - forge-avatar      # SessionStart — identity, preferences, goals
   - forge-tlp         # PreToolUse — TLP file access gate (must block before journals)
   - forge-journals    # PreToolUse — journal template builder
-  - forge-reflect     # SessionStart, Stop, PreCompact — surface digest + reflection enforcement
+  - forge-reflect     # PostToolUse, Stop, PreCompact — surface digest + reflection enforcement
   - forge-apple       # Platform — Apple Calendar + Reminders via ekctl (macOS)
   - forge-microsoft   # Platform — M365 email, Teams, SharePoint via m365 CLI
   - forge-google      # Platform — Google Workspace (placeholder)
