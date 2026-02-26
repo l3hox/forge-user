@@ -4,3 +4,8 @@
 
 # Secrets
 .env
+
+# Prevent plugin auto-discovery of submodules — skills are deployed via make install.
+# Without this, Claude Code loads every module's CLAUDE.md + AGENTS.md (~125KB / ~31K tokens)
+# as redundant development documentation on every session start.
+Modules/forge-*/.claude-plugin/
