@@ -20,7 +20,7 @@ INSTALL_AGENTS := $(MODULES)/forge-lib/target/release/install-agents
 
 # --- Source tracking (Core + forge-lib: always present) ---
 
-CORE_SRC := $(shell find $(CORE)/src -name '*.rs')
+CORE_SRC := $(shell find $(CORE)/src -name '*.rs' 2>/dev/null)
 LIB_SRC  := $(shell find $(MODULES)/forge-lib/src -name '*.rs' 2>/dev/null)
 
 # --- Optional Rust module discovery ---
