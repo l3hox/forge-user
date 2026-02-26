@@ -5,7 +5,7 @@
 
 FORGE_ROOT := $(CURDIR)
 MODULES    := $(FORGE_ROOT)/Modules
-CORE       := $(FORGE_ROOT)/Core
+CORE       := $(FORGE_ROOT)/Modules/forge-core
 BIN_DIR    := $(HOME)/.local/bin
 
 # Module list from defaults.yaml (yq preferred, forge yaml as fallback)
@@ -54,11 +54,6 @@ OBSIDIAN_SRC := $(shell find $(MODULES)/forge-obsidian/src -name '*.rs')
 OPTIONAL_BUILD += $(MODULES)/forge-obsidian/target/release/obsidian-base
 endif
 
-ifneq ($(wildcard $(MODULES)/forge-steering/Cargo.toml),)
-STEERING_SRC := $(shell find $(MODULES)/forge-steering/src -name '*.rs')
-OPTIONAL_BUILD += $(MODULES)/forge-steering/target/release/dispatch
-endif
-
 .PHONY: all build install install-binaries install-hooks install-skills install-agents uninstall test check clean clean-plugins deps templates check-submodules lint security
 .PHONY:
 .PHONY: validate prune
@@ -67,7 +62,7 @@ endif
 # Only forge-lib is required. All other modules are optional.
 
 define check_submodules
-	@if [ ! -f "$(MODULES)/forge-lib/Cargo.toml" ]; then \
+	@if [ ! -f "$(MODULES)/forge-lib/Cargo.toml" ] || [ ! -f "$(CORE)/Cargo.toml" ]; then \
 	  echo ""; \
 	  echo "ERROR: Git submodules are not initialized."; \
 	  echo "Run: git submodule update --init --recursive"; \
@@ -80,8 +75,9 @@ all: build
 
 # --- Build (with source-level dependency tracking) ---
 
-# Core (always present)
-$(CORE)/target/release/yaml: $(CORE)/Cargo.toml $(CORE_SRC)
+# Core (always present — Modules/forge-core)
+$(CORE)/target/release/yaml \
+$(CORE)/target/release/dispatch: $(CORE)/Cargo.toml $(CORE_SRC)
 	cargo build --release --manifest-path $(CORE)/Cargo.toml
 
 # forge-lib (always present)
@@ -118,13 +114,9 @@ $(MODULES)/forge-obsidian/target/release/obsidian-base: $(MODULES)/forge-obsidia
 	cargo build --release --manifest-path $(MODULES)/forge-obsidian/Cargo.toml
 endif
 
-ifneq ($(wildcard $(MODULES)/forge-steering/Cargo.toml),)
-$(MODULES)/forge-steering/target/release/dispatch: $(MODULES)/forge-steering/Cargo.toml $(STEERING_SRC)
-	cargo build --release --manifest-path $(MODULES)/forge-steering/Cargo.toml
-endif
-
 build: check-submodules \
        $(CORE)/target/release/yaml \
+       $(CORE)/target/release/dispatch \
        $(MODULES)/forge-lib/target/release/strip-front \
        $(MODULES)/forge-lib/target/release/install-agents \
        $(MODULES)/forge-lib/target/release/install-skills \
@@ -152,9 +144,7 @@ install: build install-binaries install-hooks install-skills install-agents temp
 install-binaries:
 	@mkdir -p $(BIN_DIR)
 	@ln -sf $(CORE)/target/release/yaml               $(BIN_DIR)/yaml
-	@if [ -f "$(MODULES)/forge-steering/target/release/dispatch" ]; then \
-	  ln -sf $(MODULES)/forge-steering/target/release/dispatch $(BIN_DIR)/dispatch; \
-	fi
+	@ln -sf $(CORE)/target/release/dispatch            $(BIN_DIR)/dispatch
 	@ln -sf $(MODULES)/forge-lib/target/release/strip-front        $(BIN_DIR)/strip-front
 	@ln -sf $(MODULES)/forge-lib/target/release/install-agents     $(BIN_DIR)/install-agents
 	@ln -sf $(MODULES)/forge-lib/target/release/install-skills     $(BIN_DIR)/install-skills
@@ -345,7 +335,7 @@ prune:
 	    echo "  removed $$d/"; \
 	  fi; \
 	done
-	@echo "Pruned. Run 'bash Core/bin/forge-update.sh --platform all' to regenerate."
+	@echo "Pruned. Run 'bash Modules/forge-core/bin/forge-update.sh --platform all' to regenerate."
 
 # --- Dependencies ---
 

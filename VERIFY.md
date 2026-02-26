@@ -49,7 +49,7 @@ If any are missing: `make install`
 
 ```bash
 # Dispatcher resolves forge root and finds modules
-echo '{}' | Core/bin/dispatch SessionStart
+echo '{}' | dispatch SessionStart
 # Should emit context from forge-obsidian, forge-steering, forge-avatar
 ```
 
@@ -64,19 +64,19 @@ python3 -c "import json; d=json.load(open('.claude-plugin/plugin.json')); print(
 ## Codex/OpenCode discovery
 
 ```bash
-bash Core/bin/forge-update.sh --platform opencode
-bash Core/bin/forge-update.sh --platform codex
+bash Modules/forge-core/bin/forge-update.sh --platform opencode
+bash Modules/forge-core/bin/forge-update.sh --platform codex
 test -f AGENTS.md && echo "AGENTS.md present"
 test -d .opencode/skills && echo ".opencode/skills present"
 test -d ~/.codex/skills && echo "~/.codex/skills present"
-bash Core/bin/list-skills.sh | tail -1
+bash Modules/forge-core/bin/list-skills.sh | tail -1
 # Expected: "N skills discovered" where N > 0
 ```
 
 ## Module tests
 
 ```bash
-cargo test --manifest-path Core/Cargo.toml                    # yaml, dispatch, project
+cargo test --manifest-path Modules/forge-core/Cargo.toml      # yaml, dispatch, project
 cargo test --manifest-path Modules/forge-tlp/Cargo.toml       # safe-read, tlp-guard, blind-metadata
 cargo test --manifest-path Modules/forge-journals/Cargo.toml  # build-templates
 cargo test --manifest-path Modules/forge-reflect/Cargo.toml   # config, surface, transcript, prompt

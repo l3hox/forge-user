@@ -4,7 +4,7 @@ Forge is a modular monorepo for generating AI-tool context and runtime hooks. Ru
 
 ## Project Structure
 
-- `Core/` — Rust crate (`yaml`, `dispatch` binaries), shell tooling, core skills
+- `Modules/forge-core/` — Rust crate (`yaml`, `dispatch` binaries), shell tooling, core skills
 - `Modules/forge-*/` — git submodules: `forge-tlp`, `forge-reflect`, `forge-journals`, `forge-obsidian`, `forge-apple`, `forge-steering`, `forge-avatar`
 - `Adapters/` — **generated** platform configs (claude-code, cursor, copilot, etc.) — never edit directly
 - `defaults.yaml` — module order + shared config (committed); `config.yaml` — local override (gitignored)
@@ -27,7 +27,7 @@ make clean                    # cargo clean all crates
 ### Per-crate commands
 
 ```bash
-cargo test --manifest-path Core/Cargo.toml
+cargo test --manifest-path Modules/forge-core/Cargo.toml
 cargo test --manifest-path Modules/forge-tlp/Cargo.toml
 cargo test --manifest-path Modules/forge-reflect/Cargo.toml
 cargo test --manifest-path Modules/forge-journals/Cargo.toml
@@ -45,8 +45,8 @@ cargo test --manifest-path Modules/forge-tlp/Cargo.toml -- tlp::tests       # mo
 ### Lint (must pass clean)
 
 ```bash
-cargo clippy --manifest-path Core/Cargo.toml -- -D warnings
-cargo fmt --manifest-path Core/Cargo.toml --check
+cargo clippy --manifest-path Modules/forge-core/Cargo.toml -- -D warnings
+cargo fmt --manifest-path Modules/forge-core/Cargo.toml --check
 ```
 
 Run both for every crate you modify. Clippy with `-D warnings` is enforced — pedantic warnings are errors.
@@ -54,9 +54,9 @@ Run both for every crate you modify. Clippy with `-D warnings` is enforced — p
 ### Adapter regeneration
 
 ```bash
-bash Core/bin/forge-update.sh --platform <name|all>       # regenerate adapter outputs
-bash Core/bin/forge-init.sh --platform <name>              # scaffold new platform
-bash Core/bin/list-skills.sh                               # verify skill discovery
+bash Modules/forge-core/bin/forge-update.sh --platform <name|all>   # regenerate adapter outputs
+bash Modules/forge-core/bin/forge-init.sh --platform <name>          # scaffold new platform
+bash Modules/forge-core/bin/list-skills.sh                           # verify skill discovery
 ```
 
 ## Rust Coding Style
@@ -149,7 +149,7 @@ fn secret_regex() -> &'static Regex {
 1. Run targeted tests while iterating: `cargo test --manifest-path <path> -- <name>`
 2. Run full crate tests: `cargo test --manifest-path <path>`
 3. Finish with `make test` to verify all crates pass
-4. For adapter/skill changes: `make check` + `bash Core/bin/list-skills.sh`
+4. For adapter/skill changes: `make check` + `bash Modules/forge-core/bin/list-skills.sh`
 
 ## Commit Guidelines
 

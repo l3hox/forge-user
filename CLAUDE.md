@@ -24,7 +24,7 @@ Key directories — see [Architecture](ARCHITECTURE.md) for the full tree:
 ```
 defaults.yaml                          # Module order + dispatch config (committed)
 config.yaml                            # Local override — user.root, module list (gitignored)
-Core/                                  # Framework (Rust crate: yaml + dispatch binaries)
+Modules/forge-core/                    # Framework (Rust crate: yaml + dispatch binaries)
   hooks/hooks.json                     # Single entry point — all events → dispatch binary
 Modules/                               # Git submodules (each independently clonable)
 Hooks/                                 # User utilities — gitignored
@@ -100,7 +100,7 @@ make clean                    # remove all build artifacts
 Individual module tests (when the module is checked out — `make test` handles delegation automatically):
 
 ```bash
-cargo test --manifest-path Core/Cargo.toml                     # yaml, dispatch, project
+cargo test --manifest-path Modules/forge-core/Cargo.toml       # yaml, dispatch, project
 cargo test --manifest-path Modules/forge-tlp/Cargo.toml        # safe_read, tlp_guard, blind_metadata
 cargo test --manifest-path Modules/forge-journals/Cargo.toml   # build-templates
 cargo test --manifest-path Modules/forge-reflect/Cargo.toml    # config, surface, transcript, prompt
@@ -116,16 +116,16 @@ Code quality: `cargo fmt --manifest-path <path>` + `cargo clippy --manifest-path
 Adapters in `Adapters/` are generated — never edit directly. Source of truth: `Orchestration/` (and `Resources/Avatar/` if forge-avatar is installed).
 
 ```bash
-bash Core/bin/forge-update.sh                     # regenerate current platform
-bash Core/bin/forge-update.sh --platform all       # all platforms (claude-code, cursor, copilot, opencode, codex)
-bash Core/bin/forge-update.sh --platform opencode  # specific platform
+bash Modules/forge-core/bin/forge-update.sh                     # regenerate current platform
+bash Modules/forge-core/bin/forge-update.sh --platform all       # all platforms (claude-code, cursor, copilot, opencode, codex)
+bash Modules/forge-core/bin/forge-update.sh --platform opencode  # specific platform
 ```
 
 Agent sync: `Hooks/sync-agents.sh` deploys Obsidian agents to `~/.claude/agents/` (reads `claude.name`, `claude.model`, `claude.description`, `claude.tools` from frontmatter).
 
 ### Cross-Platform Env
 
-Use `eval "$(bash Core/bin/paths.sh)"` to resolve Forge paths consistently across Claude Code, Codex, OpenCode, and standalone shell.
+Use `eval "$(bash Modules/forge-core/bin/paths.sh)"` to resolve Forge paths consistently across Claude Code, Codex, OpenCode, and standalone shell.
 
 ## Three-Layer Architecture
 

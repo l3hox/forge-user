@@ -28,8 +28,8 @@ The project uses a `Makefile` for primary build and installation tasks.
 - `make install`: Build and symlink all binaries to `~/.local/bin`.
 - `make test`: Run all Rust tests across Core and Modules.
 - `make check`: Run a diagnostic audit of prerequisites, binaries, and modules.
-- `bash Core/bin/forge-update.sh`: Regenerate platform-specific adapter configs.
-- `bash Core/bin/forge-init.sh`: Initialize Forge for a specific platform.
+- `bash Modules/forge-core/bin/forge-update.sh`: Regenerate platform-specific adapter configs.
+- `bash Modules/forge-core/bin/forge-init.sh`: Initialize Forge for a specific platform.
 
 ### Binaries
 | Binary | Source Module | Purpose |

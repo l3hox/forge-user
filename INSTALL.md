@@ -79,13 +79,13 @@ claude plugin install https://github.com/N4M3Z/forge-core.git
 
 For Codex/OpenCode-style `AGENTS.md` workflows, generate adapter outputs and skills:
 ```bash
-bash Core/bin/forge-update.sh --platform opencode
-bash Core/bin/forge-update.sh --platform codex
+bash Modules/forge-core/bin/forge-update.sh --platform opencode
+bash Modules/forge-core/bin/forge-update.sh --platform codex
 ```
 
 Or regenerate all adapter outputs at once (recommended after module/skill changes):
 ```bash
-bash Core/bin/forge-update.sh --platform all
+bash Modules/forge-core/bin/forge-update.sh --platform all
 ```
 
 This writes:
@@ -98,15 +98,15 @@ Codex location note:
 - To use a project-local directory, set `CODEX_HOME` when running both update and Codex, for example:
 ```bash
 export CODEX_HOME="$PWD/.codex"
-bash Core/bin/forge-update.sh --platform codex
+bash Modules/forge-core/bin/forge-update.sh --platform codex
 ```
 
 ### Cross-Platform Env Contract
 
-Use `Core/bin/paths.sh` to resolve Forge paths consistently across Claude Code, Codex, OpenCode, and standalone shell usage:
+Use `Modules/forge-core/bin/paths.sh` to resolve Forge paths consistently across Claude Code, Codex, OpenCode, and standalone shell usage:
 
 ```bash
-eval "$(bash Core/bin/paths.sh)"
+eval "$(bash Modules/forge-core/bin/paths.sh)"
 ```
 
 This exports:
@@ -125,9 +125,9 @@ This exports:
 
 | Component | Location | Purpose |
 |-----------|----------|---------|
-| Hook dispatcher | `Core/bin/dispatch` | Routes all Claude Code events to modules (Rust binary) |
-| YAML CLI | `Core/bin/yaml` | YAML config reader (Rust binary) |
-| Hook registration | `Core/hooks/hooks.json` | Registers events with Claude Code |
+| Hook dispatcher | `dispatch` (in `~/.local/bin`) | Routes all Claude Code events to modules (Rust binary) |
+| YAML CLI | `yaml` (in `~/.local/bin`) | YAML config reader (Rust binary) |
+| Hook registration | `Modules/forge-core/hooks/hooks.json` | Registers events with Claude Code |
 | Module execution order | `defaults.yaml` | Controls which modules run and in what order |
 | Plugin manifest | `.claude-plugin/plugin.json` | Claude Code auto-discovery |
 | Shared libraries | `Modules/forge-lib/` | Rust binaries: `strip-front`, `install-skills`, `validate-module` |
@@ -244,7 +244,7 @@ These tools provide defense-in-depth that forge's compile-time checks can't cove
 curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/master/install.sh | sh
 ```
 
-Forge already surfaces safety-net's blocked commands at SessionStart (via `Core/src/audit.rs`). See [Security.md](Core/docs/Security.md) for the full security scanning guide.
+Forge already surfaces safety-net's blocked commands at SessionStart (via `Modules/forge-core/src/audit.rs`). See [Security.md](Modules/forge-core/docs/Security.md) for the full security scanning guide.
 
 ### Recommended: Security Tools
 
@@ -289,11 +289,11 @@ make test
 **`make install` fails on Rust build?**
 - Ensure `rustc` and `cargo` are in PATH: `source "$HOME/.cargo/env"`
 - Run `make deps` to install prerequisites
-- Check Cargo.toml exists: `ls Core/Cargo.toml Modules/forge-tlp/Cargo.toml`
+- Check Cargo.toml exists: `ls Modules/forge-core/Cargo.toml Modules/forge-tlp/Cargo.toml`
 
 **Hooks not firing?**
 - Verify `.claude-plugin/plugin.json` exists at project root
-- Check `Core/hooks/hooks.json` references the `dispatch` binary
+- Check `Modules/forge-core/hooks/hooks.json` references the `dispatch` binary
 - Restart Claude Code session
 
 **Submodules empty?**

@@ -23,7 +23,7 @@ make deps                              # install Rust toolchain, check for gh
 make install                           # build all binaries (~3-5 min first time), symlink to ~/.local/bin
 
 # Initialize for your AI coding tool:
-bash Core/bin/forge-init.sh            # auto-detect platform
+bash Modules/forge-core/bin/forge-init.sh            # auto-detect platform
 
 # See what's available:
 # Open Claude Code and type /Skills
@@ -32,13 +32,13 @@ bash Core/bin/forge-init.sh            # auto-detect platform
 Edit the scaffolded files in `Orchestration/` (Identity.md, Preferences.md, Goals.md), then regenerate:
 
 ```bash
-bash Core/bin/forge-update.sh
+bash Modules/forge-core/bin/forge-update.sh
 ```
 
 If you already have an Obsidian vault, point Forge at it:
 
 ```bash
-bash Core/bin/forge-init.sh --external-vault ~/path/to/vault
+bash Modules/forge-core/bin/forge-init.sh --external-vault ~/path/to/vault
 ```
 
 ### Your First Skill

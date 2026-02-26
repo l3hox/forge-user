@@ -52,9 +52,6 @@
 [submodule "Modules/forge-text"]
 	path = Modules/forge-text
 	url = https://github.com/N4M3Z/forge-text.git
-[submodule "lib"]
-	path = lib
-	url = https://github.com/N4M3Z/forge-lib.git
 [submodule "Modules/forge-dev"]
 	path = Modules/forge-dev
 	url = https://github.com/N4M3Z/forge-dev.git

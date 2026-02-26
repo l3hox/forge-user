@@ -45,14 +45,14 @@ module-name/
 To integrate with forge-core:
 
 1. Add to `defaults.yaml` modules list
-2. Run `bash Core/bin/forge-update.sh` to regenerate plugin.json
+2. Run `bash Modules/forge-core/bin/forge-update.sh` to regenerate plugin.json
 3. Restart Claude Code
 
 ## Testing
 
 ```bash
 make test                                                    # all modules
-cargo test --manifest-path Core/Cargo.toml                   # core only
+cargo test --manifest-path Modules/forge-core/Cargo.toml     # core only
 cargo test --manifest-path Modules/forge-tlp/Cargo.toml      # specific module
 ```
 

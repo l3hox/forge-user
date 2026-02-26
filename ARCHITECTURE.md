@@ -52,7 +52,7 @@ Each rule has three parts: a Statement (what should happen), a Bad example (conc
 ## Directory Layout
 
 ```
-Core/                              # Framework engine (Rust lib + binaries)
+Modules/forge-core/                # Framework engine (Rust lib + binaries)
 ├── Cargo.toml                     # Rust package — yaml + dispatch binaries
 ├── src/
 │   ├── lib.rs                     # Library crate root
@@ -108,8 +108,8 @@ Forge-core has two parallel content delivery channels: **hooks** for event-drive
 
 ```
 Claude Code event (e.g., PreToolUse)
-  → Core/hooks/hooks.json                    # registered with Claude Code
-    → Core/bin/dispatch PreToolUse           # Rust dispatcher binary
+  → Modules/forge-core/hooks/hooks.json      # registered with Claude Code
+    → dispatch PreToolUse                    # Rust dispatcher binary (in PATH)
       → defaults.yaml                        # module execution order
         → forge-tlp/hooks/pre-tool-use.sh    # first handler: TLP gate
         → forge-journals/hooks/pre-tool-use.sh  # second handler: journal conventions
@@ -164,7 +164,7 @@ Lines starting with `` !` `` are executed by Claude Code at skill-load time. The
 
 **Single command**: `dispatch skill-load <module>` is a compiled binary in PATH (after `make install`). It resolves the module and runs its `hooks/skill-load.sh` with proper env vars. If dispatch isn't installed yet, the DCI line fails silently and the skill loads without injected context.
 
-**DCI lines must NOT use `${}` variable expansion.** Claude Code's permission system checks the unexpanded command string against allowed patterns — `${}` variables can't match literal allowed paths and will be blocked. Use `dispatch skill-load <module>` (fixed binary name, no variables) instead. This constraint is enforced by the `dci_lint` test in `Core/tests/`.
+**DCI lines must NOT use `${}` variable expansion.** Claude Code's permission system checks the unexpanded command string against allowed patterns — `${}` variables can't match literal allowed paths and will be blocked. Use `dispatch skill-load <module>` (fixed binary name, no variables) instead. This constraint is enforced by the `dci_lint` test in `Modules/forge-core/tests/`.
 
 ### skill-load.sh
 
@@ -373,7 +373,7 @@ Without this, every module that needs `backlog` or `journal.daily` would hardcod
 
 ### How modules consume shared config
 
-`ProjectConfig` (in `Core/src/project.rs`) loads the `shared:` section. Modules call `ProjectConfig::load()` during their own `Config::load()` and merge shared values into their config:
+`ProjectConfig` (in `Modules/forge-core/src/project.rs`) loads the `shared:` section. Modules call `ProjectConfig::load()` during their own `Config::load()` and merge shared values into their config:
 
 ```
 defaults.yaml ──► ProjectConfig::load()
